@@ -171,6 +171,7 @@ public class PetriNetController {
     @Authorize(authority = "ADMIN")
     @Authorize(authority = "USER")
     @Authorize(authority = "PROCESS_VIEW")
+    @Authorize(authority = "ANONYMOUS")
     @Operation(summary = "Get transitions of processes", security = {@SecurityRequirement(name = "BasicAuth")})
     @GetMapping(value = {"/transitions", "/public/transitions"}, produces = MediaTypes.HAL_JSON_VALUE)
     public TransitionReferencesResource getTransitionReferences(@RequestParam List<String> ids, Locale locale) {
@@ -181,6 +182,7 @@ public class PetriNetController {
     @Authorize(authority = "ADMIN")
     @Authorize(authority = "USER")
     @Authorize(authority = "PROCESS_VIEW")
+    @Authorize(authority = "ANONYMOUS")
     @Operation(summary = "Get data fields of transitions", security = {@SecurityRequirement(name = "BasicAuth")})
     @PostMapping(value = {"/data", "/public/data"}, consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaTypes.HAL_JSON_VALUE)
     public DataFieldReferencesResource getDataFieldReferences(@RequestBody List<TransitionReference> referenceBody, Locale locale) {
@@ -189,6 +191,7 @@ public class PetriNetController {
 
     @Authorize(authority = "ADMIN")
     @Authorize(authority = "USER")
+    @Authorize(authority = "ANONYMOUS")
     //TODO: set ROLE_VIEW authority
     //@Authorize(authority = "ROLE_VIEW")
     @Operation(summary = "Get roles of process", security = {@SecurityRequirement(name = "BasicAuth")})
@@ -201,6 +204,7 @@ public class PetriNetController {
     @Authorize(authority = "ADMIN")
     @Authorize(authority = "USER")
     @Authorize(authority = "PROCESS_VIEW")
+    @Authorize(authority = "ANONYMOUS")
     @Operation(summary = "Get transactions of process", security = {@SecurityRequirement(name = "BasicAuth")})
     @GetMapping(value = {"/{netId}/transactions", "/public/{netId}/transactions"}, produces = MediaTypes.HAL_JSON_VALUE)
     public TransactionsResource getTransactions(@PathVariable("netId") String netId, Locale locale) {
@@ -224,6 +228,7 @@ public class PetriNetController {
     @Authorize(authority = "ADMIN")
     @Authorize(authority = "USER")
     @Authorize(authority = "PROCESS_VIEW")
+    @Authorize(authority = "ANONYMOUS")
     @Operation(summary = "Search processes", security = {@SecurityRequirement(name = "BasicAuth")})
     @PostMapping(value = {"/search", "/public/search"}, produces = MediaTypes.HAL_JSON_VALUE)
     public @ResponseBody
