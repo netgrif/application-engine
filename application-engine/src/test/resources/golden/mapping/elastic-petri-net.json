@@ -1,0 +1,22 @@
+{
+  "properties" : {
+    "_class" : {
+      "type" : "keyword",
+      "index" : false,
+      "doc_values" : false
+    },
+    "identifier" : {
+      "type" : "keyword"
+    },
+    "uriNodeId" : {
+      "type" : "keyword"
+    },
+    "initials" : {
+      "type" : "keyword"
+    },
+    "creationDate" : {
+      "type" : "date",
+      "format" : "date_hour_minute_second_millis"
+    }
+  }
+}

@@ -5,6 +5,9 @@ import com.netgrif.application.engine.adapter.spring.elastic.domain.ElasticPetri
 import com.netgrif.application.engine.adapter.spring.elastic.domain.ElasticTask;
 import com.netgrif.application.engine.configuration.properties.DataConfigurationProperties;
 import com.netgrif.application.engine.elastic.service.interfaces.IElasticIndexService;
+import com.netgrif.application.engine.search.SearchEngineOperations;
+import com.netgrif.application.engine.search.SearchEngineType;
+import com.netgrif.application.engine.search.SearchEngineValidator;
 import com.netgrif.application.engine.startup.ApplicationEngineStartupRunner;
 import com.netgrif.application.engine.startup.annotation.RunnerOrder;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +26,8 @@ public class ElasticsearchRunner implements ApplicationEngineStartupRunner {
 
     private final IElasticIndexService template;
 
+    private final SearchEngineOperations searchEngineOperations;
+
     private final String elasticPetriNetIndex;
 
     private final String elasticCaseIndex;
@@ -32,6 +37,7 @@ public class ElasticsearchRunner implements ApplicationEngineStartupRunner {
 
     @Override
     public void run(ApplicationArguments args) throws Exception {
+        SearchEngineValidator.verifyServer(searchEngineOperations, properties);
         if (properties.getDrop()) {
             log.info("Dropping Elasticsearch database [{}:{}]", properties.getUrl(), properties.getPort());
             template.deleteIndex(ElasticPetriNet.class);
@@ -57,10 +63,17 @@ public class ElasticsearchRunner implements ApplicationEngineStartupRunner {
             log.info("Elasticsearch task index exists [{}]", elasticTaskIndex);
         }
         log.info("Updating Elasticsearch case mapping [{}]", elasticPetriNetIndex);
-        template.putMapping(ElasticPetriNet.class);
+        putMapping(ElasticPetriNet.class, elasticPetriNetIndex);
         log.info("Updating Elasticsearch case mapping [{}]", elasticCaseIndex);
-        template.putMapping(ElasticCase.class);
+        putMapping(ElasticCase.class, elasticCaseIndex);
         log.info("Updating Elasticsearch task mapping [{}]", elasticTaskIndex);
-        template.putMapping(ElasticTask.class);
+        putMapping(ElasticTask.class, elasticTaskIndex);
+    }
+
+    private void putMapping(Class<?> documentType, String index) {
+        boolean applied = template.putMapping(documentType);
+        if (!applied && searchEngineOperations.type() == SearchEngineType.OPENSEARCH) {
+            throw new IllegalStateException("The mapping of index [" + index + "] could not be applied to the search engine opensearch");
+        }
     }
 }

@@ -1,14 +1,5 @@
 package com.netgrif.application.engine.elastic.service;
 
-import co.elastic.clients.elasticsearch.ElasticsearchClient;
-import co.elastic.clients.elasticsearch._types.AcknowledgedResponse;
-import co.elastic.clients.elasticsearch._types.ElasticsearchException;
-import co.elastic.clients.elasticsearch._types.ErrorCause;
-import co.elastic.clients.elasticsearch._types.ErrorResponse;
-import co.elastic.clients.elasticsearch.core.BulkRequest;
-import co.elastic.clients.elasticsearch.core.BulkResponse;
-import co.elastic.clients.elasticsearch.core.bulk.BulkOperation;
-import co.elastic.clients.elasticsearch.indices.*;
 import com.netgrif.application.engine.configuration.properties.DataConfigurationProperties;
 import com.netgrif.application.engine.elastic.service.interfaces.IElasticCaseMappingService;
 import com.netgrif.application.engine.elastic.service.interfaces.IElasticIndexService;
@@ -18,12 +9,20 @@ import com.netgrif.application.engine.objects.elastic.domain.ElasticTask;
 import com.netgrif.application.engine.objects.workflow.domain.Case;
 import com.netgrif.application.engine.objects.workflow.domain.Task;
 import com.netgrif.application.engine.petrinet.service.interfaces.IPetriNetService;
+import com.netgrif.application.engine.search.SearchBulkFailureException;
+import com.netgrif.application.engine.search.SearchBulkOperation;
+import com.netgrif.application.engine.search.SearchEngineOperations;
+import com.netgrif.application.engine.search.SearchFailureDiagnostics;
+import com.netgrif.application.engine.search.SearchRefreshPolicy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationContext;
 import org.springframework.core.io.Resource;
 import org.springframework.data.annotation.Id;
+import org.springframework.data.elasticsearch.BulkFailureException;
+import org.springframework.data.elasticsearch.UncategorizedElasticsearchException;
 import org.springframework.data.elasticsearch.annotations.Setting;
-import org.springframework.data.elasticsearch.client.elc.ElasticsearchTemplate;
+import org.springframework.data.elasticsearch.core.AbstractElasticsearchTemplate;
+import org.springframework.data.elasticsearch.core.ElasticsearchOperations;
 import org.springframework.data.elasticsearch.core.SearchHits;
 import org.springframework.data.elasticsearch.core.SearchScrollHits;
 import org.springframework.data.elasticsearch.core.document.Document;
@@ -46,9 +45,10 @@ import java.util.stream.Stream;
 public class ElasticIndexService implements IElasticIndexService {
 
     private static final String PLACEHOLDERS = "petriNetIndex, caseIndex, taskIndex";
+    private static final int FAILED_ITEMS_LOG_LIMIT = 10;
     private final ApplicationContext context;
-    private final ElasticsearchTemplate elasticsearchTemplate;
-    private final ElasticsearchClient elasticsearchClient;
+    private final ElasticsearchOperations elasticsearchOperations;
+    private final SearchEngineOperations searchEngineOperations;
     private final MongoTemplate mongoTemplate;
     private final IElasticCaseMappingService caseMappingService;
     private final IElasticTaskMappingService taskMappingService;
@@ -56,16 +56,16 @@ public class ElasticIndexService implements IElasticIndexService {
     private final DataConfigurationProperties.ElasticsearchProperties elasticsearchProperties;
 
     public ElasticIndexService(ApplicationContext context,
-                               ElasticsearchTemplate elasticsearchTemplate,
-                               ElasticsearchClient elasticsearchClient,
+                               ElasticsearchOperations elasticsearchOperations,
+                               SearchEngineOperations searchEngineOperations,
                                MongoTemplate mongoTemplate,
                                IElasticCaseMappingService caseMappingService,
                                IElasticTaskMappingService taskMappingService,
                                IPetriNetService petriNetService,
                                DataConfigurationProperties.ElasticsearchProperties elasticsearchProperties) {
         this.context = context;
-        this.elasticsearchTemplate = elasticsearchTemplate;
-        this.elasticsearchClient = elasticsearchClient;
+        this.elasticsearchOperations = elasticsearchOperations;
+        this.searchEngineOperations = searchEngineOperations;
         this.mongoTemplate = mongoTemplate;
         this.caseMappingService = caseMappingService;
         this.taskMappingService = taskMappingService;
@@ -76,7 +76,7 @@ public class ElasticIndexService implements IElasticIndexService {
     @Override
     public boolean indexExists(String indexName) {
         try {
-            return elasticsearchTemplate.indexOps(IndexCoordinates.of(indexName)).exists();
+            return elasticsearchOperations.indexOps(IndexCoordinates.of(indexName)).exists();
         } catch (Exception e) {
             log.error("indexExists:", e);
             return false;
@@ -86,7 +86,7 @@ public class ElasticIndexService implements IElasticIndexService {
     @Override
     public <T> String index(Class<T> clazz, T source, String... placeholders) {
         String indexName = getIndexName(clazz, placeholders);
-        return elasticsearchTemplate.index(new IndexQueryBuilder().withId(getIdFromSource(source))
+        return elasticsearchOperations.index(new IndexQueryBuilder().withId(getIdFromSource(source))
                 .withObject(source).build(), IndexCoordinates.of(indexName));
     }
 
@@ -108,7 +108,7 @@ public class ElasticIndexService implements IElasticIndexService {
 
                 Document settings = Document.from(settingMap);
                 log.info("Creating new index - {} ", indexName);
-                return elasticsearchTemplate.indexOps(IndexCoordinates.of(indexName)).create(settings);
+                return elasticsearchOperations.indexOps(IndexCoordinates.of(indexName)).create(settings);
             } else {
                 log.info("This index {} already exists", indexName);
             }
@@ -183,7 +183,7 @@ public class ElasticIndexService implements IElasticIndexService {
             String indexName = getIndexName(clazz, placeholders);
             if (this.indexExists(indexName)) {
                 log.warn("Index: {} has been deleted!", indexName);
-                return elasticsearchTemplate.indexOps(IndexCoordinates.of(indexName)).delete();
+                return elasticsearchOperations.indexOps(IndexCoordinates.of(indexName)).delete();
             } else {
                 log.warn("Index: {} not found!", indexName);
             }
@@ -197,9 +197,7 @@ public class ElasticIndexService implements IElasticIndexService {
     public boolean openIndex(Class<?> clazz, String... placeholders) {
         try {
             String indexName = getIndexName(clazz, placeholders);
-            OpenRequest request = OpenRequest.of((builder -> builder.index(indexName)));
-            OpenResponse execute = elasticsearchTemplate.execute(client -> client.indices().open(request));
-            boolean acknowledged = execute.acknowledged();
+            boolean acknowledged = searchEngineOperations.openIndex(indexName);
             if (acknowledged) {
                 log.info("Open index {} success", indexName);
             } else {
@@ -216,9 +214,7 @@ public class ElasticIndexService implements IElasticIndexService {
     public boolean closeIndex(Class<?> clazz, String... placeholders) {
         try {
             String indexName = getIndexName(clazz, placeholders);
-            CloseIndexRequest request = new CloseIndexRequest.Builder().index(indexName).build();
-            CloseIndexResponse execute = elasticsearchTemplate.execute(client -> client.indices().close(request));
-            boolean acknowledged = execute.acknowledged();
+            boolean acknowledged = searchEngineOperations.closeIndex(indexName);
             if (acknowledged) {
                 log.info("Close index {} success", indexName);
             } else {
@@ -235,7 +231,7 @@ public class ElasticIndexService implements IElasticIndexService {
     public SearchHits<?> search(Query query, Class<?> clazz, String... placeholders) {
         try {
             String indexName = getIndexName(clazz, placeholders);
-            return elasticsearchTemplate.search(query, clazz, IndexCoordinates.of(indexName));
+            return elasticsearchOperations.search(query, clazz, IndexCoordinates.of(indexName));
         } catch (Exception e) {
             log.error("scrollFirst:", e);
         }
@@ -246,9 +242,9 @@ public class ElasticIndexService implements IElasticIndexService {
     public boolean putMapping(Class<?> clazz, String... placeholders) {
         try {
             String indexName = getIndexName(clazz, placeholders);
-            Document mapping = elasticsearchTemplate.indexOps(clazz).createMapping();
-            applyMappingSettings(mapping);
-            return elasticsearchTemplate.indexOps(IndexCoordinates.of(indexName)).putMapping(mapping);
+            Map<String, Object> mappingSettings = elasticsearchProperties.getMappingSettings();
+            Document mapping = searchEngineOperations.createMapping(clazz, mappingSettings != null ? mappingSettings : Map.of());
+            return elasticsearchOperations.indexOps(IndexCoordinates.of(indexName)).putMapping(mapping);
         } catch (Exception e) {
             log.error("Error in putMapping:", e);
             return false;
@@ -266,11 +262,7 @@ public class ElasticIndexService implements IElasticIndexService {
     @Override
     public boolean putTemplate(String name, String source) {
         try {
-            PutTemplateRequest request = PutTemplateRequest.of((builder) -> builder
-                    .name(name)
-            );
-            AcknowledgedResponse response = elasticsearchTemplate.execute(client -> client.indices().putTemplate(request));
-            return response.acknowledged();
+            return searchEngineOperations.putTemplate(name, source);
         } catch (Exception e) {
             log.error("putTemplate:", e);
             return false;
@@ -281,7 +273,7 @@ public class ElasticIndexService implements IElasticIndexService {
     public SearchScrollHits<?> scrollFirst(Query query, Class<?> clazz, String... placeholders) {
         String indexName = getIndexName(clazz, placeholders);
         try {
-            return elasticsearchTemplate.searchScrollStart(60000, query, clazz, IndexCoordinates.of(indexName));
+            return scrollOperations().searchScrollStart(60000, query, clazz, IndexCoordinates.of(indexName));
         } catch (Exception e) {
             log.error("scrollFirst: ", e);
         }
@@ -292,7 +284,7 @@ public class ElasticIndexService implements IElasticIndexService {
     public SearchScrollHits<?> scroll(String scrollId, Class<?> clazz, String... placeholders) {
         String indexName = getIndexName(clazz, placeholders);
         try {
-            return elasticsearchTemplate.searchScrollContinue(scrollId, 60000, clazz, IndexCoordinates.of(indexName));
+            return scrollOperations().searchScrollContinue(scrollId, 60000, clazz, IndexCoordinates.of(indexName));
         } catch (Exception e) {
             log.error("scroll:", e);
         }
@@ -302,10 +294,14 @@ public class ElasticIndexService implements IElasticIndexService {
     @Override
     public void clearScrollHits(List<String> scrollIds) {
         try {
-            elasticsearchTemplate.searchScrollClear(scrollIds);
+            scrollOperations().searchScrollClear(scrollIds);
         } catch (Exception e) {
             log.error("clearScrollHits:", e);
         }
+    }
+
+    private AbstractElasticsearchTemplate scrollOperations() {
+        return (AbstractElasticsearchTemplate) elasticsearchOperations;
     }
 
     /**
@@ -356,7 +352,7 @@ public class ElasticIndexService implements IElasticIndexService {
 
         query.cursorBatchSize(caseBatchSize);
         long page = 1, currentBatchSize = 0;
-        List<BulkOperation> caseOperations = new ArrayList<>();
+        List<SearchBulkOperation> caseOperations = new ArrayList<>();
         List<String> caseIds = new ArrayList<>();
 
         try (Stream<Case> cursorStream = mongoTemplate.stream(query, Case.class)) {
@@ -397,7 +393,7 @@ public class ElasticIndexService implements IElasticIndexService {
         long numOfPages = Math.max(1, Math.ceilDiv(totalSize, (long) taskBatchSize));
 
         long page = 1, currentBatchSize = 0;
-        List<BulkOperation> taskOperations = new ArrayList<>();
+        List<SearchBulkOperation> taskOperations = new ArrayList<>();
 
         try (Stream<Task> cursorStream = mongoTemplate.stream(query, Task.class)) {
             Iterator<Task> cursor = cursorStream.iterator();
@@ -437,17 +433,12 @@ public class ElasticIndexService implements IElasticIndexService {
      * @param doc        transformed ElasticCase object
      * @param operations collection of BulkOperations to add this operation to
      */
-    private void prepareCaseBulkOperation(ElasticCase doc, List<BulkOperation> operations) {
+    private void prepareCaseBulkOperation(ElasticCase doc, List<SearchBulkOperation> operations) {
         try {
-            operations.add(BulkOperation.of(op -> op
-                    .update(u -> u
-                            .index(elasticsearchProperties.getIndex().get("case"))
-                            .id(doc.getId())
-                            .action(a -> a
-                                    .doc(elasticsearchTemplate.getElasticsearchConverter().mapObject(doc))
-                                    .docAsUpsert(true)
-                            )
-                    )));
+            operations.add(SearchBulkOperation.upsert(
+                    elasticsearchProperties.getIndex().get("case"),
+                    doc.getId(),
+                    elasticsearchOperations.getElasticsearchConverter().mapObject(doc)));
         } catch (Exception e) {
             log.error("Failed to prepare bulk operation for case [{}]: {}", doc.getId(), e.getMessage());
         }
@@ -459,18 +450,12 @@ public class ElasticIndexService implements IElasticIndexService {
      * @param doc        transformed ElasticTask object
      * @param operations collection of BulkOperations to add this operation to
      */
-    private void prepareTaskBulkOperation(ElasticTask doc, List<BulkOperation> operations) {
+    private void prepareTaskBulkOperation(ElasticTask doc, List<SearchBulkOperation> operations) {
         try {
-            operations.add(BulkOperation.of(op -> op
-                    .update(u -> u
-                            .index(elasticsearchProperties.getIndex().get("task"))
-                            .id(doc.getId())
-                            .action(a -> a
-                                    .doc(elasticsearchTemplate.getElasticsearchConverter().mapObject(doc))
-                                    .docAsUpsert(true)
-                            )
-                    ))
-            );
+            operations.add(SearchBulkOperation.upsert(
+                    elasticsearchProperties.getIndex().get("task"),
+                    doc.getId(),
+                    elasticsearchOperations.getElasticsearchConverter().mapObject(doc)));
         } catch (Exception e) {
             log.error("Failed to prepare bulk operation for task [{}]: {}", doc.getId(), e.getMessage());
         }
@@ -481,20 +466,19 @@ public class ElasticIndexService implements IElasticIndexService {
      *
      * @param operations list of bulk operations to execute
      */
-    private void executeAndValidate(List<BulkOperation> operations) {
+    private void executeAndValidate(List<SearchBulkOperation> operations) {
         if (operations.isEmpty()) {
             return;
         }
 
-        BulkRequest.Builder builder = new BulkRequest.Builder();
-        builder.operations(operations);
-
         try {
-            BulkResponse response = elasticsearchClient.bulk(builder.build());
-            checkForBulkUpdateFailure(response);
+            searchEngineOperations.bulk(operations, SearchRefreshPolicy.FALSE);
             log.info("Batch indexed successfully with {} ops", operations.size());
-        } catch (ElasticsearchException e) {
+        } catch (BulkFailureException | UncategorizedElasticsearchException e) {
             log.warn("Failed for {} ops to index bulk {}", operations.size(), e.getMessage(), e);
+            if (e instanceof SearchBulkFailureException bulkFailure) {
+                log.error("Failed items of the bulk:\n{}", String.join("\n", SearchFailureDiagnostics.describeAll(operations, bulkFailure, FAILED_ITEMS_LOG_LIMIT)));
+            }
 
             if (operations.size() == 1) {
                 log.error("Single operation failed. Skipping. {}", operations.get(0), e);
@@ -504,36 +488,13 @@ public class ElasticIndexService implements IElasticIndexService {
             log.warn("Dividing the requirement.");
 
             int mid = operations.size() / 2;
-            List<BulkOperation> left = operations.subList(0, mid);
-            List<BulkOperation> right = operations.subList(mid, operations.size());
+            List<SearchBulkOperation> left = operations.subList(0, mid);
+            List<SearchBulkOperation> right = operations.subList(mid, operations.size());
 
             executeAndValidate(new ArrayList<>(left));
             executeAndValidate(new ArrayList<>(right));
         } catch (Exception e) {
             log.error("Failed to index bulk: {}", e.getMessage(), e);
-        }
-    }
-
-    /**
-     * Checks the results of a bulk indexing operation for failures.
-     *
-     * @param response the BulkResponse from Elasticsearch
-     * @throws ElasticsearchException if there are failures in the bulk response
-     */
-    private void checkForBulkUpdateFailure(BulkResponse response) {
-        Map<String, String> failedDocuments = new HashMap<>();
-        response.items().forEach(item -> {
-            if (item.error() != null) {
-                failedDocuments.put(item.id(), item.error().reason());
-            }
-        });
-
-        if (!failedDocuments.isEmpty()) {
-            String message = "Bulk indexing has failures. Use ElasticsearchException.getFailedDocuments() for details [" + failedDocuments.values() + "]";
-            throw new ElasticsearchException(message,
-                    ErrorResponse.of(builder -> builder
-                            .error(ErrorCause.of(errorCauseBuilder -> errorCauseBuilder.reason(message)))
-                            .status(response.items().getFirst().status())));
         }
     }
 

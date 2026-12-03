@@ -183,6 +183,7 @@ class MenuItemApiTest {
     void testFindFilter() {
         Case caze = createMenuItem()
         Case filter = getFilter(caze)
+        awaitFilterIndexed(caze.dataSet["title"].value as String, filter.stringId)
 
         caze = setData(caze, [
                 "find_filter": "0"
@@ -457,6 +458,15 @@ class MenuItemApiTest {
         request.query = query
         List<Case> result = elasticCaseService.search([request], ActorTransformer.toLoggedUser(userService.system), pageable, LocaleContextHolder.locale, false).content
         return result
+    }
+
+    private void awaitFilterIndexed(String title, String filterId) {
+        long deadline = System.currentTimeMillis() + 20000
+        String query = "processIdentifier:$FilterRunner.FILTER_PETRI_NET_IDENTIFIER AND title.keyword:\"$title\"" as String
+        while (!findCasesElastic(query, PageRequest.of(0, 10))*.stringId.contains(filterId)) {
+            assert System.currentTimeMillis() < deadline: "Filter case $filterId with title '$title' was not indexed in Elasticsearch within 20 s"
+            Thread.sleep(500)
+        }
     }
 
     Case createMenuItem(String uri = "/netgrif/test", String identifier = "new_menu_item") {

@@ -1,6 +1,5 @@
 package com.netgrif.application.engine.elastic.service;
 
-import co.elastic.clients.elasticsearch.ElasticsearchClient;
 import co.elastic.clients.elasticsearch._types.query_dsl.BoolQuery;
 import co.elastic.clients.elasticsearch._types.query_dsl.Query;
 import co.elastic.clients.elasticsearch._types.query_dsl.WildcardQuery;
@@ -16,6 +15,8 @@ import com.netgrif.application.engine.objects.elastic.domain.ElasticCase;
 import com.netgrif.application.engine.objects.petrinet.domain.PetriNetSearch;
 import com.netgrif.application.engine.petrinet.service.interfaces.IPetriNetService;
 import com.netgrif.application.engine.petrinet.web.responsebodies.PetriNetReference;
+import com.netgrif.application.engine.search.SearchBulkOperation;
+import com.netgrif.application.engine.search.SearchEngineOperations;
 import com.netgrif.application.engine.objects.workflow.domain.Case;
 import com.netgrif.application.engine.workflow.service.interfaces.IWorkflowService;
 import org.bson.types.ObjectId;
@@ -27,8 +28,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.data.elasticsearch.client.elc.ElasticsearchTemplate;
-import org.springframework.data.elasticsearch.client.elc.NativeQuery;
+import org.springframework.data.elasticsearch.core.ElasticsearchOperations;
 import org.springframework.data.elasticsearch.core.SearchHit;
 import org.springframework.data.elasticsearch.core.SearchHits;
 import org.springframework.data.elasticsearch.core.TotalHitsRelation;
@@ -36,6 +36,7 @@ import org.springframework.data.elasticsearch.core.convert.ElasticsearchConverte
 import org.springframework.data.elasticsearch.core.document.Document;
 import org.springframework.data.elasticsearch.core.mapping.IndexCoordinates;
 import org.springframework.data.elasticsearch.core.query.SourceFilter;
+import org.springframework.data.elasticsearch.core.query.StringQuery;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.HashMap;
@@ -50,6 +51,7 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -59,6 +61,7 @@ import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -174,7 +177,11 @@ class ElasticCaseServiceTest {
 
         BoolQuery authorsQuery = onlyFilterClause(query.build()).bool();
         assertEquals(1, authorsQuery.should().size());
-        assertEquals(5, authorsQuery.should().getFirst().bool().must().size());
+        List<Query> authorClauses = authorsQuery.should().getFirst().bool().must();
+        assertEquals(4, authorClauses.size());
+        assertEquals(Set.of("author", "authorName.keyword", "authorUsername", "authorRealm"), authorClauses.stream()
+                .map(clause -> clause.isMatch() ? clause.match().field() : clause.term().field())
+                .collect(Collectors.toSet()));
     }
 
     @Test
@@ -267,8 +274,8 @@ class ElasticCaseServiceTest {
         doAnswer(ignored -> new BoolQuery.Builder()).when(service)
                 .buildSingleQuery(any(CaseSearchRequest.class), same(user), eq(Locale.ENGLISH));
 
-        NativeQuery intersectionQuery = service.buildQuery(requests, user, pageable, Locale.ENGLISH, true);
-        NativeQuery unionQuery = service.buildQuery(requests, user, pageable, Locale.ENGLISH, false);
+        StringQuery intersectionQuery = service.buildQuery(requests, user, pageable, Locale.ENGLISH, true);
+        StringQuery unionQuery = service.buildQuery(requests, user, pageable, Locale.ENGLISH, false);
 
         assertNotNull(intersectionQuery);
         assertNotNull(unionQuery);
@@ -303,7 +310,7 @@ class ElasticCaseServiceTest {
         when(searchHits.getTotalHits()).thenReturn(1L);
         when(searchHits.getTotalHitsRelation()).thenReturn(TotalHitsRelation.EQUAL_TO);
 
-        when(fixture.template().search(any(NativeQuery.class), eq(com.netgrif.application.engine.adapter.spring.elastic.domain.ElasticCase.class), any(IndexCoordinates.class)))
+        when(fixture.template().search(any(StringQuery.class), eq(com.netgrif.application.engine.adapter.spring.elastic.domain.ElasticCase.class), any(IndexCoordinates.class)))
                 .thenReturn(searchHits);
 
         Case caseEntity = mock(Case.class);
@@ -329,7 +336,6 @@ class ElasticCaseServiceTest {
         fixture.service().caseElasticDeleteQueueManager = deleteQueue;
         ElasticCase useCase = mock(ElasticCase.class);
         when(useCase.getId()).thenReturn("case-1");
-        when(fixture.repository().findById("case-1")).thenReturn(Optional.empty());
         when(fixture.repository().existsById("case-1")).thenReturn(true);
         ElasticsearchConverter converter = mock(ElasticsearchConverter.class);
         when(fixture.template().getElasticsearchConverter()).thenReturn(converter);
@@ -344,19 +350,52 @@ class ElasticCaseServiceTest {
 
         ArgumentCaptor<BulkOperationWrapper> deleteOperation = ArgumentCaptor.forClass(BulkOperationWrapper.class);
         verify(deleteQueue).push(deleteOperation.capture());
-        assertEquals("case-index", deleteOperation.getValue().getOperation().delete().index());
-        assertEquals("case-1", deleteOperation.getValue().getOperation().delete().id());
+        assertEquals(SearchBulkOperation.Action.DELETE, deleteOperation.getValue().getOperation().action());
+        assertEquals("case-index", deleteOperation.getValue().getOperation().index());
+        assertEquals("case-1", deleteOperation.getValue().getOperation().id());
 
         ArgumentCaptor<BulkOperationWrapper> indexOperations = ArgumentCaptor.forClass(BulkOperationWrapper.class);
         verify(indexQueue, times(4)).push(indexOperations.capture());
         assertEquals(2, indexOperations.getAllValues().stream()
-                .filter(operation -> operation.getOperation().isIndex() && "case-index".equals(operation.getOperation().index().index()))
+                .filter(operation -> operation.getOperation().action() == SearchBulkOperation.Action.INDEX && "case-index".equals(operation.getOperation().index()))
                 .count());
         assertEquals(2, indexOperations.getAllValues().stream()
-                .filter(operation -> operation.getOperation().isUpdate() && "case-index".equals(operation.getOperation().update().index()))
+                .filter(operation -> operation.getOperation().action() == SearchBulkOperation.Action.UPDATE && "case-index".equals(operation.getOperation().index()))
                 .count());
         verify(indexQueue).shutdown();
         verify(deleteQueue).shutdown();
+    }
+
+    @Test
+    void indexReplacesExistingDocumentWithNewCaseWithoutReadingIndexEvenWithTaskField() {
+        Fixture fixture = fixture(List.of("title"));
+        ElasticQueueManager indexQueue = mock(ElasticQueueManager.class);
+        fixture.service().caseElasticIndexQueueManager = indexQueue;
+        com.netgrif.application.engine.adapter.spring.elastic.domain.ElasticCase existing = new com.netgrif.application.engine.adapter.spring.elastic.domain.ElasticCase();
+        existing.setId("case-1");
+        existing.setLastModified(1L);
+        when(fixture.repository().findById("case-1")).thenReturn(Optional.of(existing));
+        com.netgrif.application.engine.adapter.spring.elastic.domain.ElasticCase updated = new com.netgrif.application.engine.adapter.spring.elastic.domain.ElasticCase();
+        updated.setId("case-1");
+        updated.setLastModified(2L);
+        updated.setDataSet(Map.of("tasks", new com.netgrif.application.engine.adapter.spring.elastic.domain.TaskField(List.of("task-1"))));
+        ElasticsearchConverter converter = mock(ElasticsearchConverter.class);
+        when(fixture.template().getElasticsearchConverter()).thenReturn(converter);
+        when(converter.mapObject(updated)).thenReturn(Document.from(new HashMap<>()));
+
+        fixture.service().index(updated);
+
+        ArgumentCaptor<BulkOperationWrapper> indexOperation = ArgumentCaptor.forClass(BulkOperationWrapper.class);
+        verify(indexQueue).push(indexOperation.capture());
+        assertEquals(SearchBulkOperation.Action.INDEX, indexOperation.getValue().getOperation().action());
+        assertEquals("case-index", indexOperation.getValue().getOperation().index());
+        assertEquals("case-1", indexOperation.getValue().getOperation().id());
+        assertNotNull(indexOperation.getValue().getPublishableEvent());
+        ArgumentCaptor<Object> mappedSource = ArgumentCaptor.forClass(Object.class);
+        verify(converter).mapObject(mappedSource.capture());
+        assertSame(updated, mappedSource.getValue());
+        assertEquals(2L, updated.getLastModified());
+        verify(fixture.repository(), never()).findById(any());
     }
 
     @Test
@@ -368,7 +407,6 @@ class ElasticCaseServiceTest {
         when(useCase.getId()).thenReturn("case-1");
         when(useCase.getTitle()).thenReturn("Test Case");
         when(fixture.repository().existsById("case-1")).thenReturn(false);
-        when(fixture.repository().findById("case-1")).thenReturn(Optional.empty());
 
         Case fullCase = mock(Case.class);
         when(fixture.workflowService().findOne("case-1")).thenReturn(fullCase);
@@ -387,10 +425,10 @@ class ElasticCaseServiceTest {
         ArgumentCaptor<BulkOperationWrapper> indexOperations = ArgumentCaptor.forClass(BulkOperationWrapper.class);
         verify(indexQueue, times(1)).push(indexOperations.capture());
         assertEquals(1, indexOperations.getAllValues().stream()
-                .filter(operation -> operation.getOperation().isIndex() && "case-index".equals(operation.getOperation().index().index()))
+                .filter(operation -> operation.getOperation().action() == SearchBulkOperation.Action.INDEX && "case-index".equals(operation.getOperation().index()))
                 .count());
         assertEquals(0, indexOperations.getAllValues().stream()
-                .filter(operation -> operation.getOperation().isUpdate())
+                .filter(operation -> operation.getOperation().action() == SearchBulkOperation.Action.UPDATE)
                 .count());
     }
 
@@ -431,7 +469,7 @@ class ElasticCaseServiceTest {
         IElasticCasePrioritySearch prioritySearch = mock(IElasticCasePrioritySearch.class);
         when(prioritySearch.fullTextFields()).thenReturn(fullTextFields);
         ElasticCaseRepository repository = mock(ElasticCaseRepository.class);
-        ElasticsearchTemplate template = mock(ElasticsearchTemplate.class);
+        ElasticsearchOperations template = mock(ElasticsearchOperations.class);
         IPetriNetService petriNetService = mock(IPetriNetService.class);
         IWorkflowService workflowService = mock(IWorkflowService.class);
         IElasticCaseMappingService caseMappingService = mock(IElasticCaseMappingService.class);
@@ -447,7 +485,7 @@ class ElasticCaseServiceTest {
                 workflowService,
                 prioritySearch,
                 mock(ApplicationEventPublisher.class),
-                mock(ElasticsearchClient.class),
+                mock(SearchEngineOperations.class),
                 caseMappingService
         );
         return new Fixture(service, repository, template, petriNetService, workflowService, caseMappingService);
@@ -464,7 +502,7 @@ class ElasticCaseServiceTest {
 
     private record Fixture(ElasticCaseService service,
                            ElasticCaseRepository repository,
-                           ElasticsearchTemplate template,
+                           ElasticsearchOperations template,
                            IPetriNetService petriNetService,
                            IWorkflowService workflowService,
                            IElasticCaseMappingService caseMappingService) {

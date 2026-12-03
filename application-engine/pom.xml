@@ -98,6 +98,11 @@
             <artifactId>nae-spring-core-adapter</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <dependency>
+            <groupId>com.netgrif</groupId>
+            <artifactId>nae-search-core</artifactId>
+            <version>${project.version}</version>
+        </dependency>
 
         <!-- Loader -->
         <dependency>

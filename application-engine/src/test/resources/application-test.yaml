@@ -15,6 +15,9 @@ netgrif:
           case: ${NETGRIF_ENGINE_DATA_DATABASE_NAME:nae}_test_case
           task: ${NETGRIF_ENGINE_DATA_DATABASE_NAME:nae}_test_task
         reindex: 0 0 0 * * *
+        class-specific-index-settings:
+          ElasticCase:
+            "[mapping.total_fields.limit]": 5000
     postal-code:
       enable-import: true
       import-file-path: postal_codes_dev.csv

@@ -1,6 +1,5 @@
 package com.netgrif.application.engine.configuration;
 
-import co.elastic.clients.elasticsearch.ElasticsearchClient;
 import com.netgrif.application.engine.configuration.properties.DataConfigurationProperties;
 import com.netgrif.application.engine.elastic.domain.ElasticCaseRepository;
 import com.netgrif.application.engine.elastic.domain.ElasticTaskRepository;
@@ -12,6 +11,7 @@ import com.netgrif.application.engine.elastic.service.interfaces.IElasticCasePri
 import com.netgrif.application.engine.elastic.service.interfaces.IElasticCaseService;
 import com.netgrif.application.engine.elastic.service.interfaces.IElasticTaskService;
 import com.netgrif.application.engine.petrinet.service.interfaces.IPetriNetService;
+import com.netgrif.application.engine.search.SearchEngineOperations;
 import com.netgrif.application.engine.workflow.service.interfaces.IWorkflowService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -19,7 +19,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
-import org.springframework.data.elasticsearch.client.elc.ElasticsearchTemplate;
+import org.springframework.data.elasticsearch.core.ElasticsearchOperations;
 
 @Configuration
 @RequiredArgsConstructor
@@ -31,13 +31,13 @@ import org.springframework.data.elasticsearch.client.elc.ElasticsearchTemplate;
 public class ElasticServiceConfiguration {
 
     private final ElasticCaseRepository caseRepository;
-    private final ElasticsearchTemplate elasticsearchTemplate;
+    private final ElasticsearchOperations elasticsearchOperations;
     private final DataConfigurationProperties.ElasticsearchProperties elasticsearchProperties;
     private final IPetriNetService petriNetService;
     private final IWorkflowService workflowService;
     private final IElasticCasePrioritySearch elasticCasePrioritySearch;
     private final ApplicationEventPublisher applicationEventPublisher;
-    private final ElasticsearchClient elasticsearchClient;
+    private final SearchEngineOperations searchEngineOperations;
     private final IElasticCaseMappingService caseMappingService;
 
     @Bean
@@ -61,14 +61,14 @@ public class ElasticServiceConfiguration {
     public IElasticCaseService elasticCaseService() {
         return new ElasticCaseService(
                 caseRepository,
-                elasticsearchTemplate,
+                elasticsearchOperations,
                 executor(),
                 elasticsearchProperties,
                 petriNetService,
                 workflowService,
                 elasticCasePrioritySearch,
                 applicationEventPublisher,
-                elasticsearchClient,
+                searchEngineOperations,
                 caseMappingService
         );
     }
@@ -76,21 +76,21 @@ public class ElasticServiceConfiguration {
     @Bean
     @Primary
     public IElasticTaskService elasticTaskService() {
-        return new ElasticTaskService(elasticsearchTemplate);
+        return new ElasticTaskService(elasticsearchOperations);
     }
 
     @Bean
     public IElasticCaseService reindexingTaskElasticCaseService() {
         return new ElasticCaseService(
                 caseRepository,
-                elasticsearchTemplate,
+                elasticsearchOperations,
                 reindexingTaskCaseExecutor(),
                 elasticsearchProperties,
                 petriNetService,
                 workflowService,
                 elasticCasePrioritySearch,
                 applicationEventPublisher,
-                elasticsearchClient,
+                searchEngineOperations,
                 caseMappingService
         );
     }
@@ -98,7 +98,7 @@ public class ElasticServiceConfiguration {
 
     @Bean
     public IElasticTaskService reindexingTaskElasticTaskService() {
-        return new ElasticTaskService(elasticsearchTemplate);
+        return new ElasticTaskService(elasticsearchOperations);
     }
 
 }

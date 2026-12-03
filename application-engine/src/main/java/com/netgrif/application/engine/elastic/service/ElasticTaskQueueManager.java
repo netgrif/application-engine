@@ -131,7 +131,7 @@ public class ElasticTaskQueueManager {
             elasticTask = repository.save((com.netgrif.application.engine.adapter.spring.elastic.domain.ElasticTask) task);
             log.debug("[{}]: Task \"{}\" [{}] indexed after duplicate cleanup", task.getCaseId(), task.getTitle(), task.getId());
         } catch (RuntimeException e) {
-            log.error("Elastic executor was killed before finish: {}", e.getMessage());
+            log.error("Elastic executor was killed before finish: {}", e.getMessage(), e);
         }
         return elasticTask;
     }
@@ -143,7 +143,7 @@ public class ElasticTaskQueueManager {
             log.debug("[{}]: Task \"{}\" [{}] removed", task.getCaseId(), task.getTitle(), task.getTaskId());
             return task;
         } catch (RuntimeException e) {
-            log.error("Elastic executor was killed before finish: {}", e.getMessage());
+            log.error("Elastic executor was killed before finish: {}", e.getMessage(), e);
         }
         return task;
     }

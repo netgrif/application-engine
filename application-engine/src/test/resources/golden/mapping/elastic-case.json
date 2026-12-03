@@ -1,0 +1,90 @@
+{
+  "properties" : {
+    "_class" : {
+      "type" : "keyword",
+      "index" : false,
+      "doc_values" : false
+    },
+    "id" : {
+      "type" : "text",
+      "fields" : {
+        "keyword" : {
+          "type" : "keyword"
+        }
+      }
+    },
+    "visualId" : {
+      "type" : "text",
+      "fields" : {
+        "keyword" : {
+          "type" : "keyword"
+        }
+      }
+    },
+    "processIdentifier" : {
+      "type" : "keyword"
+    },
+    "processId" : {
+      "type" : "keyword"
+    },
+    "title" : {
+      "type" : "text",
+      "fields" : {
+        "keyword" : {
+          "type" : "keyword"
+        }
+      }
+    },
+    "creationDate" : {
+      "type" : "date",
+      "format" : "date_hour_minute_second_millis"
+    },
+    "author" : {
+      "type" : "keyword"
+    },
+    "authorRealm" : {
+      "type" : "keyword"
+    },
+    "authorName" : {
+      "type" : "text",
+      "fields" : {
+        "keyword" : {
+          "type" : "keyword"
+        }
+      }
+    },
+    "authorUsername" : {
+      "type" : "keyword"
+    },
+    "taskIds" : {
+      "type" : "keyword"
+    },
+    "taskMongoIds" : {
+      "type" : "keyword"
+    },
+    "permissions" : {
+      "type" : "flattened"
+    },
+    "actorRefs" : {
+      "type" : "flattened"
+    },
+    "actors" : {
+      "type" : "flattened"
+    },
+    "enabledRoles" : {
+      "type" : "keyword"
+    },
+    "viewRoles" : {
+      "type" : "keyword"
+    },
+    "viewActorRefs" : {
+      "type" : "keyword"
+    },
+    "negativeViewRoles" : {
+      "type" : "keyword"
+    },
+    "negativeViewActors" : {
+      "type" : "keyword"
+    }
+  }
+}

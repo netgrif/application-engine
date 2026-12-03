@@ -1,0 +1,73 @@
+{
+  "properties" : {
+    "_class" : {
+      "type" : "keyword",
+      "index" : false,
+      "doc_values" : false
+    },
+    "processId" : {
+      "type" : "keyword"
+    },
+    "caseId" : {
+      "type" : "keyword"
+    },
+    "taskId" : {
+      "type" : "keyword"
+    },
+    "transitionId" : {
+      "type" : "keyword"
+    },
+    "titleSortable" : {
+      "type" : "keyword"
+    },
+    "caseColor" : {
+      "type" : "keyword"
+    },
+    "caseTitleSortable" : {
+      "type" : "keyword"
+    },
+    "startDate" : {
+      "type" : "date",
+      "format" : "date_hour_minute_second_millis"
+    },
+    "transactionId" : {
+      "type" : "keyword"
+    },
+    "roles" : {
+      "type" : "flattened"
+    },
+    "actorRefs" : {
+      "type" : "flattened"
+    },
+    "actors" : {
+      "type" : "flattened"
+    },
+    "viewActorRefs" : {
+      "type" : "keyword"
+    },
+    "viewRoles" : {
+      "type" : "keyword"
+    },
+    "negativeViewRoles" : {
+      "type" : "keyword"
+    },
+    "viewActors" : {
+      "type" : "keyword"
+    },
+    "negativeViewActors" : {
+      "type" : "keyword"
+    },
+    "icon" : {
+      "type" : "keyword"
+    },
+    "assignPolicy" : {
+      "type" : "keyword"
+    },
+    "dataFocusPolicy" : {
+      "type" : "keyword"
+    },
+    "finishPolicy" : {
+      "type" : "keyword"
+    }
+  }
+}

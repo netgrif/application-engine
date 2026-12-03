@@ -1,3 +1,5 @@
+springdoc:
+  enable-data-rest: false
 netgrif:
   engine:
     main:
@@ -12,6 +14,8 @@ netgrif:
       mongodb:
         uri: ${NETGRIF_ENGINE_DATA_MONGODB_URI:mongodb://localhost:27017}
         auto-index-creation: true
+      search:
+        engine: ${NETGRIF_ENGINE_DATA_SEARCH_ENGINE:elasticsearch}
       elasticsearch:
         url: ${NETGRIF_ENGINE_DATA_ELASTIC_URL:localhost}
         port: ${NETGRIF_ENGINE_DATA_ELASTIC_PORT:9300}

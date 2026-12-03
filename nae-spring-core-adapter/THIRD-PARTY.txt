@@ -1,5 +1,5 @@
 
-Lists of 89 third-party dependencies.
+Lists of 91 third-party dependencies.
      (EPL-2.0) (LGPL-2.1-only) Logback Classic Module (ch.qos.logback:logback-classic:1.5.38 - http://logback.qos.ch/logback-classic)
      (EPL-2.0) (LGPL-2.1-only) Logback Core Module (ch.qos.logback:logback-core:1.5.38 - http://logback.qos.ch/logback-core)
      (The Apache Software License, Version 2.0) Elasticsearch Java API Client (co.elastic.clients:elasticsearch-java:9.4.8 - https://github.com/elastic/elasticsearch-java/)
@@ -7,7 +7,9 @@ Lists of 89 third-party dependencies.
      (The Apache Software License, Version 2.0) Jackson-annotations (com.fasterxml.jackson.core:jackson-annotations:2.21 - https://github.com/FasterXML/jackson)
      (The Apache Software License, Version 2.0) Jackson-core (com.fasterxml.jackson.core:jackson-core:2.21.7 - https://github.com/FasterXML/jackson-core)
      (The Apache Software License, Version 2.0) jackson-databind (com.fasterxml.jackson.core:jackson-databind:2.21.7 - https://github.com/FasterXML/jackson)
+     (Apache License, Version 2.0) Caffeine cache (com.github.ben-manes.caffeine:caffeine:3.2.4 - https://github.com/ben-manes/caffeine)
      (The Apache Software License, Version 2.0) FindBugs-jsr305 (com.google.code.findbugs:jsr305:3.0.2 - http://findbugs.sourceforge.net/)
+     (Apache 2.0) error-prone annotations (com.google.errorprone:error_prone_annotations:2.49.0 - https://errorprone.info/error_prone_annotations)
      (The Apache Software License, Version 2.0) ZXing Core (com.google.zxing:core:3.1.0 - http://github.com/zxing/zxing/core)
      (The Apache Software License, Version 2.0) lang (com.mysema.commons:mysema-commons-lang:0.2.4 - http://www.github.com/mysema/mysema-commons-lang)
      (NETGRIF Community License) NETGRIF Application Engine Objects library (com.netgrif:nae-object-library:7.1.1 - https://engine.netgrif.com)

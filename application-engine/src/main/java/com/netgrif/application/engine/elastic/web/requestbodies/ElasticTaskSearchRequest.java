@@ -1,11 +1,13 @@
 package com.netgrif.application.engine.elastic.web.requestbodies;
 
 import com.netgrif.application.engine.elastic.service.ElasticsearchQuerySanitizer;
+import com.netgrif.application.engine.search.core.TaskSearchCriteria;
 import com.netgrif.application.engine.workflow.web.requestbodies.TaskSearchRequest;
 import com.netgrif.application.engine.workflow.web.requestbodies.taskSearch.PetriNet;
 import com.netgrif.application.engine.workflow.web.requestbodies.taskSearch.TaskSearchCaseRequest;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.util.List;
@@ -15,7 +17,8 @@ import java.util.stream.Collectors;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class ElasticTaskSearchRequest extends TaskSearchRequest {
+public class ElasticTaskSearchRequest extends TaskSearchRequest implements TaskSearchCriteria {
+    @Getter
     public String query;
 
     public ElasticTaskSearchRequest(Map<String, Object> request) {

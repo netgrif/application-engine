@@ -8,21 +8,26 @@ import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.info.License;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import org.springdoc.core.models.GroupedOpenApi;
+import org.springdoc.core.utils.SpringDocUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 
 @Configuration
-@EnableWebMvc
 @ConditionalOnProperty(
         value = "netgrif.engine.openapi.enabled",
         havingValue = "true",
         matchIfMissing = true
 )
 public class OpenApiConfiguration {
+
+    static {
+        SpringDocUtils.getConfig()
+                .addJavaTypeToIgnore(tools.jackson.databind.node.ObjectNode.class)
+                .addJavaTypeToIgnore(tools.jackson.databind.JsonNode.class);
+    }
 
     private BuildProperties buildProperties;
 

@@ -2,9 +2,11 @@ package com.netgrif.application.engine.elastic.web.requestbodies;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.netgrif.application.engine.elastic.service.ElasticsearchQuerySanitizer;
+import com.netgrif.application.engine.search.core.CaseSearchCriteria;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.io.Serial;
@@ -13,10 +15,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+@Getter
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class CaseSearchRequest implements Serializable {
+public class CaseSearchRequest implements Serializable, CaseSearchCriteria {
 
     @Serial
     private static final long serialVersionUID = 5468800723081186371L;
@@ -120,7 +123,7 @@ public class CaseSearchRequest implements Serializable {
     @Data
     @NoArgsConstructor
     @AllArgsConstructor
-    public static class PetriNet implements Serializable {
+    public static class PetriNet implements Serializable, CaseSearchCriteria.Process {
 
         @Serial
         private static final long serialVersionUID = 4251438418424494690L;
@@ -137,7 +140,7 @@ public class CaseSearchRequest implements Serializable {
     @Data
     @NoArgsConstructor
     @AllArgsConstructor
-    public static class Author implements Serializable {
+    public static class Author implements Serializable, CaseSearchCriteria.Author {
 
         @Serial
         private static final long serialVersionUID = -4013905721499512553L;

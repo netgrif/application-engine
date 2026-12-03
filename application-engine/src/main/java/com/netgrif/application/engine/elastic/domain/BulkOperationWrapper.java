@@ -1,7 +1,7 @@
 package com.netgrif.application.engine.elastic.domain;
 
 
-import co.elastic.clients.elasticsearch.core.bulk.BulkOperation;
+import com.netgrif.application.engine.search.SearchBulkOperation;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -13,7 +13,7 @@ import java.util.EventObject;
 @AllArgsConstructor
 public class BulkOperationWrapper {
 
-    private BulkOperation operation;
+    private SearchBulkOperation operation;
 
     private EventObject publishableEvent;
 }

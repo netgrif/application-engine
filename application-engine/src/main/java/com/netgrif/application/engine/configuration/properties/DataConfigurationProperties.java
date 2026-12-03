@@ -1,8 +1,10 @@
 package com.netgrif.application.engine.configuration.properties;
 
-import co.elastic.clients.elasticsearch._types.Refresh;
 import com.mongodb.connection.ClusterConnectionMode;
 import com.mongodb.connection.ClusterType;
+import com.netgrif.application.engine.search.SearchConnectionSettings;
+import com.netgrif.application.engine.search.SearchEngineType;
+import com.netgrif.application.engine.search.SearchRefreshPolicy;
 import jakarta.annotation.PostConstruct;
 import jakarta.validation.constraints.Min;
 import lombok.Data;
@@ -16,7 +18,6 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 import org.springframework.core.io.Resource;
 import org.springframework.data.redis.connection.RedisNode;
-import org.springframework.data.elasticsearch.core.RefreshPolicy;
 import org.springframework.session.data.redis.RedisIndexedSessionRepository;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
@@ -53,6 +54,8 @@ public class DataConfigurationProperties {
      * Elasticsearch properties for configuring search-related functionality.
      */
     private ElasticsearchProperties elasticsearch = new ElasticsearchProperties();
+
+    private SearchProperties search = new SearchProperties();
 
     /**
      * Redis configuration properties for caching and session management.
@@ -136,6 +139,13 @@ public class DataConfigurationProperties {
     public static class RestProperties extends DataRestProperties {
     }
 
+
+    @Data
+    @NoArgsConstructor
+    public static class SearchProperties {
+
+        private SearchEngineType engine = SearchEngineType.ELASTICSEARCH;
+    }
 
     @Data
     @NoArgsConstructor
@@ -356,7 +366,8 @@ public class DataConfigurationProperties {
      */
     @Data
     @NoArgsConstructor
-    public static class ElasticsearchProperties {
+    public static class ElasticsearchProperties implements SearchConnectionSettings {
+
         /**
          * Hostname for the Elasticsearch server.
          */
@@ -530,6 +541,10 @@ public class DataConfigurationProperties {
          * Proxy configuration for Elasticsearch communication. Formatted as String host:port.
          */
         private String proxyString;
+
+        private String sslBundle;
+
+        private boolean verifyServer = true;
 
         /**
          * Batch-related configuration properties for Elasticsearch operations.
@@ -719,9 +734,9 @@ public class DataConfigurationProperties {
             /**
              * Defines the refresh policy for Elasticsearch operations.
              * Determines when changes made by bulk operations will be visible for search.
-             * Default value is {@link RefreshPolicy#NONE}, meaning no immediate refresh.
+             * Default value is {@link SearchRefreshPolicy#FALSE}, meaning no immediate refresh.
              */
-            private Refresh refreshPolicy = Refresh.False;
+            private SearchRefreshPolicy refreshPolicy = SearchRefreshPolicy.FALSE;
         }
     }
 

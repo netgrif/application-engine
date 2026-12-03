@@ -20,6 +20,14 @@ to `some.field.textValue.keyword`.
 All the mapping configurations are implemented with class annotations. If you want to modify the default mapping, you
 can extend the default engine classes, inherit the default mapping and override only some parts of it.
 
+## Query limits
+
+A free `query` (a `query_string` without `fields`) is expanded to all mapped fields of the index. On OpenSearch, an
+index with more fields than `indices.query.bool.max_clause_count` (default 1024) can make such a search fail with
+`too_many_nested_clauses` or `too_many_clauses`. The search support logs the reason of every failed search at `WARN`
+level together with the index name and the response body of the search engine. To resolve this, raise
+`indices.query.bool.max_clause_count` on the cluster or restrict the query to specific fields.
+
 ## Task
 
 Tasks are converted into their `ElasticTask` counterparts by the `IElasticTaskMappingService`. You should only

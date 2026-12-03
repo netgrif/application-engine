@@ -1,9 +1,11 @@
 package com.netgrif.application.engine.elastic.service;
 
-import co.elastic.clients.elasticsearch.ElasticsearchClient;
-import co.elastic.clients.elasticsearch.core.BulkRequest;
 import com.netgrif.application.engine.configuration.properties.DataConfigurationProperties;
 import com.netgrif.application.engine.elastic.domain.BulkOperationWrapper;
+import com.netgrif.application.engine.search.SearchBulkFailureException;
+import com.netgrif.application.engine.search.SearchBulkOperation;
+import com.netgrif.application.engine.search.SearchEngineOperations;
+import com.netgrif.application.engine.search.SearchFailureDiagnostics;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,10 +30,12 @@ import java.util.concurrent.atomic.AtomicReference;
  * - {@code scheduler}: A scheduled executor service that manages timed execution of flush operations.
  * - {@code atomicDelayer}: An atomic reference ensuring only one active scheduled task for the flush timer.
  * - {@code queueProperties}: Configuration controlling maximum queue size, batch size, and flush delay parameters.
- * - {@code elasticsearchClient}: The Elasticsearch client used for direct communication with the cluster.
+ * - {@code searchEngineOperations}: The search engine port used to send bulk requests to the cluster.
  * - {@code eventPublisher}: Publishes relevant events generated during bulk operation processing.
  **/
 public final class ElasticQueueManager {
+
+    private static final int FAILED_ITEMS_LOG_LIMIT = 10;
 
     private final Logger log = LoggerFactory.getLogger(ElasticQueueManager.class);
 
@@ -43,7 +47,7 @@ public final class ElasticQueueManager {
 
     private final DataConfigurationProperties.ElasticsearchProperties.QueueProperties queueProperties;
 
-    private final ElasticsearchClient elasticsearchClient;
+    private final SearchEngineOperations searchEngineOperations;
 
     private final ApplicationEventPublisher eventPublisher;
 
@@ -52,17 +56,17 @@ public final class ElasticQueueManager {
      *
      * @param elasticsearchProperties the configuration properties for Elasticsearch, including queue parameters
      *                                such as maximum queue size, batch size, and flush delay.
-     * @param elasticsearchClient     the Elasticsearch client used to perform bulk operations.
+     * @param searchEngineOperations  the search engine port used to perform bulk operations.
      * @param eventPublisher          an event publisher for broadcasting events related to processed operations.
      */
     public ElasticQueueManager(DataConfigurationProperties.ElasticsearchProperties elasticsearchProperties,
-                               ElasticsearchClient elasticsearchClient,
+                               SearchEngineOperations searchEngineOperations,
                                ApplicationEventPublisher eventPublisher) {
         atomicDelayer = new AtomicReference<>();
         queueProperties = elasticsearchProperties.getQueue();
         queue = new LinkedBlockingDeque<>(queueProperties.getMaxQueueSize());
         scheduler = Executors.newScheduledThreadPool(queueProperties.getScheduledExecutorPoolSize());
-        this.elasticsearchClient = elasticsearchClient;
+        this.searchEngineOperations = searchEngineOperations;
         this.eventPublisher = eventPublisher;
     }
 
@@ -134,11 +138,17 @@ public final class ElasticQueueManager {
         }
 
         String uuid = UUID.randomUUID().toString();
+        List<SearchBulkOperation> operations = batch.stream().map(BulkOperationWrapper::getOperation).toList();
         try {
             log.debug("Index started with batch size: {} and id: {}", batch.size(), uuid);
-            elasticsearchClient.bulk(new BulkRequest.Builder().operations(batch.stream().map(BulkOperationWrapper::getOperation).toList()).refresh(queueProperties.getRefreshPolicy()).build());
+            searchEngineOperations.bulk(operations, queueProperties.getRefreshPolicy());
             log.debug("Index finished with batch size: {} and id: {}", batch.size(), uuid);
             checkQueue();
+        } catch (SearchBulkFailureException e) {
+            log.error("Bulk operation failed for batch id: {} with {} operations. " +
+                            "Operations will be retried via scheduled indexing or manual reindex. Failed items:\n{}",
+                    uuid, batch.size(), String.join("\n", SearchFailureDiagnostics.describeAll(operations, e, FAILED_ITEMS_LOG_LIMIT)), e);
+            return;
         } catch (Exception e) {
             log.error("Bulk operation failed for batch id: {} with {} operations. " +
                             "Operations will be retried via scheduled indexing or manual reindex.",

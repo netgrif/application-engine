@@ -1,15 +1,15 @@
 package com.netgrif.application.engine.elastic.service;
 
-import co.elastic.clients.elasticsearch.ElasticsearchClient;
 import com.netgrif.application.engine.configuration.properties.DataConfigurationProperties;
 import com.netgrif.application.engine.elastic.service.interfaces.IElasticCaseMappingService;
 import com.netgrif.application.engine.elastic.service.interfaces.IElasticTaskMappingService;
 import com.netgrif.application.engine.objects.elastic.domain.ElasticCase;
 import com.netgrif.application.engine.petrinet.service.interfaces.IPetriNetService;
+import com.netgrif.application.engine.search.SearchEngineOperations;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationContext;
 import org.springframework.core.io.ByteArrayResource;
-import org.springframework.data.elasticsearch.client.elc.ElasticsearchTemplate;
+import org.springframework.data.elasticsearch.core.ElasticsearchOperations;
 import org.springframework.data.elasticsearch.core.document.Document;
 import org.springframework.data.mongodb.core.MongoTemplate;
 
@@ -110,8 +110,8 @@ class ElasticIndexServiceTest {
     private ElasticIndexService service(DataConfigurationProperties.ElasticsearchProperties properties) {
         return new ElasticIndexService(
                 mock(ApplicationContext.class),
-                mock(ElasticsearchTemplate.class),
-                mock(ElasticsearchClient.class),
+                mock(ElasticsearchOperations.class),
+                mock(SearchEngineOperations.class),
                 mock(MongoTemplate.class),
                 mock(IElasticCaseMappingService.class),
                 mock(IElasticTaskMappingService.class),

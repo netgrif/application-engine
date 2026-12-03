@@ -1,0 +1,9 @@
+netgrif:
+  engine:
+    data:
+      search:
+        engine: opensearch
+      elasticsearch:
+        searchPort: ${NETGRIF_ENGINE_DATA_ELASTIC_SEARCH_PORT:9201}
+        username: ${NETGRIF_ENGINE_DATA_ELASTIC_USERNAME:}
+        password: ${NETGRIF_ENGINE_DATA_ELASTIC_PASSWORD:}

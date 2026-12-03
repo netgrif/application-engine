@@ -18,6 +18,8 @@
         <module>nae-spring-core-adapter</module>
         <module>nae-user-common</module>
         <module>nae-user-ce</module>
+        <module>nae-search-client</module>
+        <module>nae-search-core</module>
         <module>application-engine</module>
     </modules>
 
