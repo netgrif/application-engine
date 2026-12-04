@@ -37,7 +37,7 @@ public class Task {
 
     private Integer priority;
 
-    private ActorRef assignee;
+    private ActorRefDto assignee;
 
     private Map<String, Map<String, Boolean>> roles;
 
@@ -84,7 +84,7 @@ public class Task {
         this.caseColor = task.getCaseColor();
         this.caseTitle = task.getCaseTitle();
         this.priority = task.getPriority();
-        this.assignee = task.getAssignee();
+        this.assignee = task.getAssignee() != null ? new ActorRefDto(task.getAssignee()) : null;
         this.roles = task.getRoles();
         this.users = task.getActors();
         this.startDate = task.getStartDate();

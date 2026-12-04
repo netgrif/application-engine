@@ -19,6 +19,7 @@ public class CollectionNameProvider {
 
     private static final String USER_MONGO_COLLECTION_PREFIX = "users_";
     private static final String NULL = "null";
+    private static final String UNDEFINED = "undefined";
 
     @Autowired
     public void setRealmService(RealmService realmService) {
@@ -26,7 +27,7 @@ public class CollectionNameProvider {
     }
 
     public String getCollectionNameForRealm(String realmId) {
-        if (realmId == null || realmId.isEmpty() || realmId.equals(NULL)) {
+        if (realmId == null || realmId.isEmpty() || realmId.equals(NULL) || realmId.equals(UNDEFINED)) {
             return getDefaultRealmCollection();
         }
         return USER_MONGO_COLLECTION_PREFIX + realmId;
