@@ -7,3 +7,6 @@ netgrif:
         searchPort: ${NETGRIF_ENGINE_DATA_ELASTIC_SEARCH_PORT:9201}
         username: ${NETGRIF_ENGINE_DATA_ELASTIC_USERNAME:}
         password: ${NETGRIF_ENGINE_DATA_ELASTIC_PASSWORD:}
+        class-specific-index-settings:
+          ElasticCase:
+            "[mapping.total_fields.limit]": ${NETGRIF_ENGINE_DATA_LIMIT:}
