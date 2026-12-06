@@ -2,7 +2,7 @@
 
 # Netgrif Application Engine
 
-> Next-generation end-to-end low code platform.
+> Next-generation end-to-end process-based platform.
 - Versatile
 - As powerful as you need
 - Modern way to build an app

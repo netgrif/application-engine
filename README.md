@@ -9,15 +9,13 @@
 [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=netgrif_application-engine&metric=coverage)](https://sonarcloud.io/dashboard?id=netgrif_application-engine)
 [![Known Vulnerabilities](https://snyk.io/test/github/netgrif/application-engine/badge.svg)](https://snyk.io/test/github/netgrif/application-engine)
 
-> Next-generation end-to-end low code platform.
-
-Application Engine is a workflow management system fully supporting low-code language Petriflow. Application Engine (NAE
+Application Engine is a workflow management system fully supporting language Petriflow. Application Engine (NAE
 for short)
 is based on Spring framework with fully complaint Petriflow language interpreter. NAE runs inside the Java Virtual
 Machine. It can be embedded into Java 11 project or used as a standalone process server. On top of the process server,
 NAE provides additional components to make integration to your project/environment seamless.
 
-* Petriflow low-code language: [http://petriflow.org](https://petriflow.org)
+* Petriflow language: [http://petriflow.org](https://petriflow.org)
 * Documentation: [https://engine.netgrif.com](https://engine.netgrif.com)
 <!-- * Getting Started: [https://engine.netgrif.com/get_started](https://engine.netgrif.com/get_started) -->
 * Issue Tracker: [GitHub issues](https://github.com/netgrif/application-engine/issues)

@@ -1,6 +1,6 @@
 # How to contribute to Application Engine
 
-Application Engine is a platform to develop quickly low-code applications written in Petriflow language. Application
+Application Engine is a platform to develop quickly applications written in Petriflow language. Application
 Engine (NAE for short) is based on Spring framework with fully complaint Petriflow language interpreter.
 
 ## Ways you can contribute
