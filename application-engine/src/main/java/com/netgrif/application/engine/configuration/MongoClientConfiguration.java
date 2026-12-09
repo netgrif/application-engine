@@ -6,6 +6,7 @@ import com.netgrif.application.engine.configuration.properties.DataConfiguration
 import org.jetbrains.annotations.NotNull;
 import org.springframework.context.annotation.*;
 
+import org.springframework.data.elasticsearch.repository.ElasticsearchRepository;
 import org.springframework.data.mongodb.config.AbstractMongoClientConfiguration;
 import org.springframework.data.mongodb.repository.config.EnableMongoRepositories;
 import org.springframework.util.StringUtils;
@@ -21,6 +22,10 @@ import java.util.Objects;
         @ComponentScan.Filter(
                 type = FilterType.REGEX,
                 pattern = "com\\.netgrif\\.application\\.engine\\.module\\..*"
+        ),
+        @ComponentScan.Filter(
+                type = FilterType.ASSIGNABLE_TYPE,
+                classes = ElasticsearchRepository.class
         )})
 public class MongoClientConfiguration extends AbstractMongoClientConfiguration {
 

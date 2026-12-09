@@ -4,6 +4,7 @@ import com.netgrif.application.engine.configuration.web.config.LegacyJsonConvert
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.hateoas.MediaTypes
 import org.springframework.http.MediaType
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.junit.jupiter.SpringExtension
@@ -14,7 +15,9 @@ import static org.hamcrest.Matchers.isA
 import static org.hamcrest.Matchers.matchesPattern
 import static org.hamcrest.Matchers.not
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
@@ -65,5 +68,22 @@ class LegacyJsonConverterEnabledTest extends LegacyJsonConverterTestBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath('$.createdAt', matchesPattern('\\d{4}-\\d{2}-\\d{2}T.*')))
                 .andExpect(content().string(containsString('"impersonated":null')))
+    }
+
+    @Test
+    void jsonHasIsoDateWhileHalJsonKeepsArrayDate() {
+        loggedUser()
+                .andExpect(status().isOk())
+                .andExpect(jsonPath('$.createdAt', isA(String)))
+
+        mvc.perform(post(PETRI_NET_SEARCH_URL)
+                .accept(MediaTypes.HAL_JSON_VALUE)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}")
+                .with(authentication(this.adminAuth))
+                .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath('$.content[0].createdDate').isArray())
+                .andExpect(jsonPath('$.content[0].createdDate[0]', isA(Integer)))
     }
 }

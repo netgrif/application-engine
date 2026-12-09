@@ -80,6 +80,9 @@
     "viewActorRefs" : {
       "type" : "keyword"
     },
+    "viewActors" : {
+      "type" : "keyword"
+    },
     "negativeViewRoles" : {
       "type" : "keyword"
     },

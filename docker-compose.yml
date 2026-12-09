@@ -89,6 +89,31 @@ services:
     networks:
       - netgrif-platformnet
 
+#  nae-opensearch:
+#    image: opensearchproject/opensearch:3.9.0
+#    healthcheck:
+#      test: [ "CMD", "curl", "-sf", "http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=1s" ]
+#      interval: 10s
+#      timeout: 5s
+#      retries: 10
+#    environment:
+#      cluster.name: opensearch
+#      discovery.type: single-node
+#      http.host: 0.0.0.0
+#      transport.host: 0.0.0.0
+#      DISABLE_SECURITY_PLUGIN: "true"
+#      DISABLE_INSTALL_DEMO_CONFIG: "true"
+#    deploy:
+#      resources:
+#        limits:
+#          cpus: '1.5'
+#          memory: 1500M
+#    ports:
+#      - "9201:9200"
+#      - "9301:9300"
+#    networks:
+#      - netgrif-platformnet
+
   nae-redis:
     image: redis:8
     ports:

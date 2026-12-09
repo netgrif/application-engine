@@ -142,6 +142,11 @@ public class ElasticCase extends com.netgrif.application.engine.objects.elastic.
     }
 
     @Field(type = Keyword)
+    public Set<String> getViewActors() {
+        return super.getViewActors();
+    }
+
+    @Field(type = Keyword)
     public Set<String> getNegativeViewRoles() {
         return super.getNegativeViewRoles();
     }

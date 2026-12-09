@@ -1,0 +1,67 @@
+{
+  "analyzer": {
+    "default_search": {
+      "type": "custom",
+      "tokenizer": "standard",
+      "filter": [
+        "lowercase",
+        "asciifolding",
+        "keyword_repeat",
+        "unique"
+      ],
+      "char_filter": [
+        "html_strip"
+      ]
+    },
+    "default": {
+      "type": "custom",
+      "tokenizer": "standard",
+      "filter": [
+        "lowercase",
+        "asciifolding",
+        "keyword_repeat",
+        "unique"
+      ],
+      "char_filter": [
+        "html_strip"
+      ]
+    },
+    "ngram_index_analyzer": {
+      "type": "custom",
+      "tokenizer": "standard",
+      "filter": [
+        "lowercase",
+        "asciifolding",
+        "shingle_filter",
+        "ngram_filter"
+      ],
+      "char_filter": [
+        "html_strip"
+      ]
+    },
+    "ngram_search_analyzer": {
+      "type": "custom",
+      "tokenizer": "standard",
+      "filter": [
+        "lowercase",
+        "asciifolding"
+      ],
+      "char_filter": [
+        "html_strip"
+      ]
+    }
+  },
+  "filter": {
+    "shingle_filter": {
+      "type": "shingle",
+      "min_shingle_size": 2,
+      "max_shingle_size": 3,
+      "output_unigrams": true
+    },
+    "ngram_filter": {
+      "type": "edge_ngram",
+      "min_gram": 3,
+      "max_gram": 25
+    }
+  }
+}

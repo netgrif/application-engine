@@ -121,13 +121,12 @@ public class ElasticIndexService implements IElasticIndexService {
     @Override
     public void applySettings(HashMap<String, Object> settingMap, Class<?> clazz) {
         Map<String, Object> settings = elasticsearchProperties.getIndexSettings();
-        if ((settings != null || settingMap != null) && !settings.isEmpty()) {
+        if (settings != null) {
             settingMap.putAll(settings);
         }
 
-        String className = clazz.getSimpleName();
-        Map<String, Object> classSpecificSettings = elasticsearchProperties.getClassSpecificSettings(className);
-        if (classSpecificSettings != null && !classSpecificSettings.isEmpty()) {
+        Map<String, Object> classSpecificSettings = elasticsearchProperties.getClassSpecificSettings(clazz.getSimpleName());
+        if (classSpecificSettings != null) {
             settingMap.putAll(classSpecificSettings);
         }
     }

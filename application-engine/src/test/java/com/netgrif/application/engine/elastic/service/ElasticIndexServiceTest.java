@@ -7,10 +7,13 @@ import com.netgrif.application.engine.objects.elastic.domain.ElasticCase;
 import com.netgrif.application.engine.petrinet.service.interfaces.IPetriNetService;
 import com.netgrif.application.engine.search.SearchEngineOperations;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationContext;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.data.elasticsearch.core.ElasticsearchOperations;
+import org.springframework.data.elasticsearch.core.IndexOperations;
 import org.springframework.data.elasticsearch.core.document.Document;
+import org.springframework.data.elasticsearch.core.mapping.IndexCoordinates;
 import org.springframework.data.mongodb.core.MongoTemplate;
 
 import java.nio.charset.StandardCharsets;
@@ -20,6 +23,9 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.any;
 
 class ElasticIndexServiceTest {
 
@@ -91,6 +97,78 @@ class ElasticIndexServiceTest {
     }
 
     @Test
+    void applySettingsPreservesExplicitBlankAndNullOverrides() {
+        DataConfigurationProperties.ElasticsearchProperties properties = new DataConfigurationProperties.ElasticsearchProperties();
+        properties.setIndexSettings(new HashMap<>(Map.of(
+                "max_result_window", 1000,
+                "mapping.total_fields.limit", 5000,
+                "blank_setting", "global",
+                "null_setting", "global",
+                "global_blank", ""
+        )));
+        Map<String, Object> classSpecific = new HashMap<>();
+        classSpecific.put("mapping.total_fields.limit", "");
+        classSpecific.put("blank_setting", "   ");
+        classSpecific.put("null_setting", null);
+        classSpecific.put("refresh_interval", 5000);
+        properties.setClassSpecificIndexSettings(Map.of("ElasticCase", classSpecific));
+        HashMap<String, Object> settingMap = new HashMap<>();
+
+        service(properties).applySettings(settingMap, ElasticCase.class);
+
+        assertEquals("", settingMap.get("mapping.total_fields.limit"));
+        assertEquals("   ", settingMap.get("blank_setting"));
+        assertTrue(settingMap.containsKey("null_setting"));
+        assertNull(settingMap.get("null_setting"));
+        assertEquals("", settingMap.get("global_blank"));
+        assertEquals(1000, settingMap.get("max_result_window"));
+        assertEquals(5000, settingMap.get("refresh_interval"));
+    }
+
+    @Test
+    void applySettingsDoesNotThrowWhenIndexSettingsAreNull() {
+        DataConfigurationProperties.ElasticsearchProperties properties = new DataConfigurationProperties.ElasticsearchProperties();
+        properties.setIndexSettings(null);
+        properties.setClassSpecificIndexSettings(Map.of("ElasticCase", Map.of("refresh_interval", "1s")));
+        HashMap<String, Object> settingMap = new HashMap<>();
+
+        assertDoesNotThrow(() -> service(properties).applySettings(settingMap, ElasticCase.class));
+
+        assertEquals("1s", settingMap.get("refresh_interval"));
+    }
+
+    @Test
+    void applySettingsKeepsExistingSettingsWhenNoSettingsAreConfigured() {
+        DataConfigurationProperties.ElasticsearchProperties properties = new DataConfigurationProperties.ElasticsearchProperties();
+        properties.setIndexSettings(null);
+        HashMap<String, Object> settingMap = new HashMap<>(Map.of("refresh_interval", "2s"));
+
+        service(properties).applySettings(settingMap, ElasticCase.class);
+
+        assertEquals(Map.of("refresh_interval", "2s"), settingMap);
+    }
+
+    @Test
+    void createIndexPassesInvalidExplicitSettingsToBackend() {
+        DataConfigurationProperties.ElasticsearchProperties properties = new DataConfigurationProperties.ElasticsearchProperties();
+        properties.setIndexSettings(new HashMap<>(Map.of("mapping.total_fields.limit", 5000)));
+        properties.setClassSpecificIndexSettings(Map.of("IndexedDocument", Map.of("mapping.total_fields.limit", "")));
+        ElasticsearchOperations operations = mock(ElasticsearchOperations.class);
+        IndexOperations indexOperations = mock(IndexOperations.class);
+        when(operations.indexOps(IndexCoordinates.of("settings_test"))).thenReturn(indexOperations);
+        when(indexOperations.create(any(Document.class))).thenThrow(new IllegalArgumentException("Invalid total fields limit"));
+        ElasticIndexService service = new ElasticIndexService(
+                mock(ApplicationContext.class), operations, mock(SearchEngineOperations.class), mock(MongoTemplate.class),
+                mock(IElasticCaseMappingService.class), mock(IElasticTaskMappingService.class), mock(IPetriNetService.class), properties);
+
+        assertFalse(service.createIndex(IndexedDocument.class));
+
+        ArgumentCaptor<Document> settings = ArgumentCaptor.forClass(Document.class);
+        verify(indexOperations).create(settings.capture());
+        assertEquals("", settings.getValue().get("mapping.total_fields.limit"));
+    }
+
+    @Test
     void applyMappingSettingsCopiesConfiguredMappingSettings() {
         DataConfigurationProperties.ElasticsearchProperties properties = new DataConfigurationProperties.ElasticsearchProperties();
         Map<String, Object> mappingSettings = Map.of(
@@ -118,5 +196,9 @@ class ElasticIndexServiceTest {
                 mock(IPetriNetService.class),
                 properties
         );
+    }
+
+    @org.springframework.data.elasticsearch.annotations.Document(indexName = "settings_test")
+    private static class IndexedDocument {
     }
 }
