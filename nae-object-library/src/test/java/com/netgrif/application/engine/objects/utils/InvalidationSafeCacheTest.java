@@ -18,6 +18,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -150,10 +151,123 @@ class InvalidationSafeCacheTest {
             cache.invalidate("k");
             cache.clear();
             cache.cleanUp();
-            assertEquals(0, cache.estimatedSize());
+            assertEquals(0, cache.getEstimatedSize());
         }
 
         assertEquals(8, loads.get());
+    }
+
+    @Test
+    void reconfigureShorterTtlAlsoExpiresEntriesAlreadyCached() {
+        AtomicLong nanos = new AtomicLong();
+        InvalidationSafeCache<String, String> cache = new InvalidationSafeCache<>(Duration.ofMinutes(10), 10, nanos::get);
+        AtomicInteger loads = new AtomicInteger();
+
+        cache.get("k", key -> "v" + loads.incrementAndGet());
+        nanos.addAndGet(Duration.ofMinutes(1).toNanos());
+        assertEquals("v1", cache.get("k", key -> "v" + loads.incrementAndGet()));
+
+        cache.reconfigure(Duration.ofSeconds(30), 10);
+
+        assertEquals("v2", cache.get("k", key -> "v" + loads.incrementAndGet()));
+        assertEquals(Duration.ofSeconds(30), cache.getSettings().ttl());
+    }
+
+    @Test
+    void reconfigureLongerTtlKeepsEntriesLonger() {
+        AtomicLong nanos = new AtomicLong();
+        InvalidationSafeCache<String, String> cache = new InvalidationSafeCache<>(Duration.ofSeconds(30), 10, nanos::get);
+        AtomicInteger loads = new AtomicInteger();
+
+        cache.get("k", key -> "v" + loads.incrementAndGet());
+        cache.reconfigure(Duration.ofMinutes(10), 10);
+        nanos.addAndGet(Duration.ofMinutes(1).toNanos());
+
+        assertEquals("v1", cache.get("k", key -> "v" + loads.incrementAndGet()));
+    }
+
+    @Test
+    void reconfigureSmallerMaxSizeEvictsEntries() {
+        InvalidationSafeCache<String, String> cache = new InvalidationSafeCache<>(Duration.ofMinutes(1), 100);
+        for (int i = 0; i < 50; i++) {
+            cache.get("k" + i, String::toUpperCase);
+        }
+
+        cache.reconfigure(Duration.ofMinutes(1), 5);
+        cache.cleanUp();
+
+        assertTrue(cache.getEstimatedSize() <= 5, "size was " + cache.getEstimatedSize());
+    }
+
+    @Test
+    void reconfigureCanDisableAndReEnableTheCache() {
+        InvalidationSafeCache<String, String> cache = new InvalidationSafeCache<>(Duration.ofMinutes(1), 10);
+        AtomicInteger loads = new AtomicInteger();
+        cache.get("k", key -> "v" + loads.incrementAndGet());
+
+        cache.reconfigure(Duration.ZERO, 10);
+
+        assertFalse(cache.isEnabled());
+        assertEquals(0, cache.getEstimatedSize());
+        assertEquals("v2", cache.get("k", key -> "v" + loads.incrementAndGet()));
+        assertEquals("v3", cache.get("k", key -> "v" + loads.incrementAndGet()));
+
+        cache.reconfigure(Duration.ofMinutes(1), 10);
+
+        assertTrue(cache.isEnabled());
+        assertEquals("v4", cache.get("k", key -> "v" + loads.incrementAndGet()));
+        assertEquals("v4", cache.get("k", key -> "v" + loads.incrementAndGet()));
+    }
+
+    @Test
+    void reconfigureCanEnableCacheThatStartedDisabled() {
+        InvalidationSafeCache<String, String> cache = new InvalidationSafeCache<>(Duration.ZERO, 10);
+        AtomicInteger loads = new AtomicInteger();
+        cache.get("k", key -> "v" + loads.incrementAndGet());
+        cache.get("k", key -> "v" + loads.incrementAndGet());
+        assertEquals(2, loads.get());
+
+        cache.reconfigure(Duration.ofSeconds(5), 7);
+
+        assertTrue(cache.isEnabled());
+        assertEquals(new InvalidationSafeCache.Settings(Duration.ofSeconds(5), 7), cache.getSettings());
+        cache.get("k", key -> "v" + loads.incrementAndGet());
+        cache.get("k", key -> "v" + loads.incrementAndGet());
+        assertEquals(3, loads.get());
+    }
+
+    @Test
+    void doesNotPublishValueLoadedAcrossDisableAndEnable() {
+        InvalidationSafeCache<String, String> cache = new InvalidationSafeCache<>(Duration.ofMinutes(1), 10);
+
+        assertEquals("stale", cache.get("k", key -> {
+            cache.reconfigure(Duration.ZERO, 10);
+            cache.reconfigure(Duration.ofMinutes(1), 10);
+            return "stale";
+        }));
+
+        assertEquals("fresh", cache.get("k", key -> "fresh"));
+    }
+
+    @Test
+    void resetSettingsRestoresValuesFromConstruction() {
+        InvalidationSafeCache<String, String> cache = new InvalidationSafeCache<>(Duration.ofSeconds(30), 10);
+
+        cache.reconfigure(Duration.ZERO, 3);
+        cache.resetSettings();
+
+        assertTrue(cache.isEnabled());
+        assertEquals(new InvalidationSafeCache.Settings(Duration.ofSeconds(30), 10), cache.getSettings());
+        assertEquals(cache.getInitialSettings(), cache.getSettings());
+    }
+
+    @Test
+    void initialSettingsStayUnchangedByReconfigure() {
+        InvalidationSafeCache<String, String> cache = new InvalidationSafeCache<>(Duration.ofSeconds(30), 10);
+
+        cache.reconfigure(Duration.ofMinutes(5), 99);
+
+        assertEquals(new InvalidationSafeCache.Settings(Duration.ofSeconds(30), 10), cache.getInitialSettings());
     }
 
     @Test
@@ -165,7 +279,7 @@ class InvalidationSafeCacheTest {
         }
         cache.cleanUp();
 
-        assertTrue(cache.estimatedSize() <= 2, "size was " + cache.estimatedSize());
+        assertTrue(cache.getEstimatedSize() <= 2, "size was " + cache.getEstimatedSize());
     }
 
     /**

@@ -20,6 +20,7 @@ import com.netgrif.application.engine.objects.petrinet.domain.roles.ProcessRole;
 import com.netgrif.application.engine.petrinet.domain.roles.ProcessRoleRepository;
 import com.netgrif.application.engine.petrinet.service.interfaces.IPetriNetService;
 import com.netgrif.application.engine.objects.utils.InvalidationSafeCache;
+import com.netgrif.application.engine.objects.utils.ManagedCacheOwner;
 import com.netgrif.application.engine.objects.workflow.domain.ProcessResourceId;
 import com.netgrif.application.engine.security.service.ISecurityContextService;
 import com.netgrif.application.engine.workflow.service.interfaces.ITaskService;
@@ -38,7 +39,9 @@ import org.springframework.data.domain.Pageable;
 import java.util.*;
 import java.util.stream.Collectors;
 
-public class ProcessRoleService implements com.netgrif.application.engine.adapter.spring.petrinet.service.ProcessRoleService {
+public class ProcessRoleService implements com.netgrif.application.engine.adapter.spring.petrinet.service.ProcessRoleService, ManagedCacheOwner {
+
+    public static final String PROCESS_ROLE_CACHE_NAME = "processRole";
 
     private static final Logger log = LoggerFactory.getLogger(ProcessRoleService.class);
 
@@ -90,6 +93,11 @@ public class ProcessRoleService implements com.netgrif.application.engine.adapte
         this.paginationProperties = paginationProperties;
         this.workflowService = workflowService;
         this.taskService = taskService;
+    }
+
+    @Override
+    public Map<String, InvalidationSafeCache<?, ?>> getManagedCaches() {
+        return Map.of(PROCESS_ROLE_CACHE_NAME, roleByIdCache);
     }
 
     @Override

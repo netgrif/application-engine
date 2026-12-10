@@ -6,6 +6,7 @@ import com.netgrif.application.engine.auth.repository.AuthorityRepository;
 import com.netgrif.application.engine.objects.auth.domain.Authority;
 import com.netgrif.application.engine.objects.auth.dto.AuthoritySearchDto;
 import com.netgrif.application.engine.objects.utils.InvalidationSafeCache;
+import com.netgrif.application.engine.objects.utils.ManagedCacheOwner;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
@@ -21,11 +22,14 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Slf4j
-public class AuthorityServiceImpl implements AuthorityService {
+public class AuthorityServiceImpl implements AuthorityService, ManagedCacheOwner {
+
+    public static final String AUTHORITY_CACHE_NAME = "authority";
 
     /**
      * Authorities are resolved by id every time a user, group or logged user is converted (one query per authority),
@@ -52,6 +56,11 @@ public class AuthorityServiceImpl implements AuthorityService {
     @Autowired
     public void setMongoTemplate(MongoTemplate mongoTemplate) {
         this.mongoTemplate = mongoTemplate;
+    }
+
+    @Override
+    public Map<String, InvalidationSafeCache<?, ?>> getManagedCaches() {
+        return authorityByIdCache == null ? Map.of() : Map.of(AUTHORITY_CACHE_NAME, authorityByIdCache);
     }
 
     @Override
