@@ -1,11 +1,14 @@
 package com.netgrif.application.engine.auth.service;
 
+import com.netgrif.application.engine.adapter.spring.auth.domain.AnonymousUser;
+import com.netgrif.application.engine.adapter.spring.auth.domain.AnonymousUserRef;
 import com.netgrif.application.engine.adapter.spring.petrinet.service.ProcessRoleService;
 import com.netgrif.application.engine.adapter.spring.utils.PaginationProperties;
 import com.netgrif.application.engine.adapter.spring.workflow.service.FilterImportExportService;
 import com.netgrif.application.engine.auth.config.GroupConfigurationProperties;
 import com.netgrif.application.engine.auth.provider.CollectionNameProvider;
 import com.netgrif.application.engine.auth.repository.UserRepository;
+import com.netgrif.application.engine.objects.annotations.Authorize;
 import com.netgrif.application.engine.objects.auth.constants.UserConstants;
 import com.netgrif.application.engine.objects.auth.domain.*;
 import com.netgrif.application.engine.objects.auth.domain.enums.UserState;
@@ -58,6 +61,8 @@ public class UserServiceImpl implements UserService {
     private AbstractUser systemUser;
 
     private RealmService realmService;
+
+    private AnonymousUserRefService anonymousUserRefService;
 
     @Getter
     private PaginationProperties paginationProperties;
@@ -120,6 +125,11 @@ public class UserServiceImpl implements UserService {
         this.realmService = realmService;
     }
 
+    @Autowired
+    public void setAnonymousUserRefService(AnonymousUserRefService anonymousUserRefService) {
+        this.anonymousUserRefService = anonymousUserRefService;
+    }
+
     @Override
     public AbstractUser saveUser(AbstractUser user, String realmId) {
         user.setRealmId(realmId);
@@ -157,6 +167,19 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    public Optional<AbstractUser> findUserByEmail(String email, String realmId) {
+        log.debug("Finding user by username [{}] in realm [{}]", email, realmId);
+        String collectionName = collectionNameProvider.getCollectionNameForRealm(realmId);
+        Optional<AbstractUser> userOpt = userRepository.findByEmail(email, mongoTemplate, collectionName).map(user -> user);
+        if (userOpt.isPresent()) {
+            log.debug("User [{}] found in realm [{}]", email, realmId);
+        } else {
+            log.warn("User [{}] not found in realm [{}]", email, realmId);
+        }
+        return userOpt;
+    }
+
+    @Override
     public Page<AbstractUser> findAllUsersByQuery(Query query, String realmName, Pageable pageable) {
         log.trace("Retrieving all users in realm [{}]", realmName);
         String collectionName = collectionNameProvider.getCollectionNameForRealm(realmName);
@@ -181,6 +204,21 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    public AbstractUser createUser(String username, String realmId, String authProviderName,
+                                   Map<String, ?> attributes, Map<String, ?> credentials) {
+        if (credentials != null && !credentials.isEmpty()) {
+            throw new UnsupportedOperationException("Provider credentials are not supported by the standalone user service");
+        }
+        Map<String, ?> values = attributes == null ? Map.of() : attributes;
+        String email = parameter(values, "email", username);
+        String firstName = parameter(values, "name", parameter(values, "firstName", username));
+        String lastName = parameter(values, "lastName", "");
+        return createUserFromThirdParty(username, email, firstName, lastName, realmId, authProviderName);
+    }
+
+    @Override
+    @Authorize(authority = "ADMIN")
+    @Authorize(authority = "USER_CREATE")
     public AbstractUser createUser(AbstractUser user, String realmId) {
         log.info("Creating user [{}] in realm [{}]", user.getUsername(), realmId);
         setPassword(user, user.getPassword());
@@ -206,6 +244,8 @@ public class UserServiceImpl implements UserService {
 
     // TODO JOFO: auth methods no longer exists ... use credentials?
     @Override
+    @Authorize(authority = "ADMIN")
+    @Authorize(authority = "USER_CREATE")
     public User createUserFromThirdParty(String username, String email, String firstName, String lastName, String realmId, String authMethod) {
         log.info("Creating user [{}] from third-party auth [{}] in realm [{}] without password", username, authMethod, realmId);
         User user = initializeNewUser(username, email, firstName, lastName, "N/A", realmId);
@@ -216,6 +256,11 @@ public class UserServiceImpl implements UserService {
         userRepository.saveUser(user, mongoTemplate, collectionName);
         log.info("User [{}] from third-party auth [{}] successfully created in realm [{}]", username, authMethod, realmId);
         return user;
+    }
+
+    private String parameter(Map<String, ?> params, String name, String fallback) {
+        Object value = params.get(name);
+        return value == null || value.toString().isBlank() ? fallback : value.toString();
     }
 
     @Override
@@ -344,6 +389,8 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    @Authorize(authority = "ADMIN")
+    @Authorize(authority = "USER_DELETE")
     public void deleteUser(AbstractUser user) {
         log.warn("Deleting user [{}]", user.getUsername());
         String collectionName = collectionNameProvider.getCollectionNameForRealm(user.getRealmId());
@@ -458,6 +505,8 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    @Authorize(authority = "ADMIN")
+    @Authorize(authority = "AUTHORITY_ASSIGN_TO_USER")
     public AbstractUser assignAuthority(String userId, String realmId, String authorityId) {
         AbstractUser user = findById(userId, realmId);
         Authority authority = authorityService.getOne(authorityId);
@@ -480,8 +529,13 @@ public class UserServiceImpl implements UserService {
     @Override
     public AbstractUser getLoggedUser() {
         LoggedUser loggedUser = getLoggedUserFromContext();
-        Optional<AbstractUser> userOptional = findUserByUsername(loggedUser.getUsername(), loggedUser.getRealmId());
-        AbstractUser user = userOptional.orElseThrow(() -> new IllegalArgumentException("User with username [%s] in realm [%s] is not present in the system.".formatted(loggedUser.getUsername(), loggedUser.getRealmId())));
+        AbstractUser user;
+        if (loggedUser.isAnonymous()) {
+            user = ActorTransformer.toUser(loggedUser);
+        } else {
+            Optional<AbstractUser> userOptional = findUserByUsername(loggedUser.getUsername(), loggedUser.getRealmId());
+            user = userOptional.orElseThrow(() -> new IllegalArgumentException("User with username [%s] in realm [%s] is not present in the system.".formatted(loggedUser.getUsername(), loggedUser.getRealmId())));
+        }
         // TODO: impersonation
 //        if (loggedUser.isImpersonating()) {
 //            IUser impersonated = transformToUser((LoggedUserImpl) loggedUser.getImpersonated());
@@ -507,6 +561,8 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    @Authorize(authority = "ADMIN")
+    @Authorize(authority = "ROLE_ASSIGN_TO_USER")
     public AbstractUser addRole(AbstractUser user, ProcessResourceId roleStringId) {
         ProcessRole role = processRoleService.findById(roleStringId);
         user.addProcessRole(role);
@@ -525,12 +581,16 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    @Authorize(authority = "ADMIN")
+    @Authorize(authority = "ROLE_ASSIGN_TO_USER")
     public AbstractUser removeRoles(AbstractUser user, Collection<ProcessRole> processRoles) {
         processRoles.forEach(user::removeProcessRole);
         return saveUser(user);
     }
 
     @Override
+    @Authorize(authority = "ADMIN")
+    @Authorize(authority = "ROLE_ASSIGN_TO_USER")
     public AbstractUser removeRole(AbstractUser user, ProcessRole role) {
         user.removeProcessRole(role);
         return saveUser(user);
@@ -648,7 +708,8 @@ public class UserServiceImpl implements UserService {
 
     protected void setDisablePassword(AbstractUser user) {
         user.setPassword("N/A");
-        log.debug("Password N/A set for user [{}]", user.getUsername());
+        user.disableCredential("password");
+        log.debug("Password credential disabled for user [{}]", user.getUsername());
     }
 
     private <T> Page<AbstractUser> changeType(Page<T> users, Pageable pageable) {
