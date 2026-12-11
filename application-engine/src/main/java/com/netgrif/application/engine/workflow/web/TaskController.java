@@ -34,7 +34,6 @@ import org.springframework.hateoas.MediaTypes;
 import org.springframework.hateoas.PagedModel;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -198,11 +197,17 @@ public class TaskController extends AbstractTaskController {
     }
 
     @Override
-    @Authorize(authority = "USER")
-    @Authorize(authority = "ADMIN")
-    @Authorize(authority = "ANONYMOUS")
-    @Operation(summary = "Get all task data", security = {@SecurityRequirement(name = "BasicAuth")})
+    // Repeated @Authorize annotations are alternatives (OR), so the view permission must not be combined with plain
+    // authority annotations: any user with the USER authority would pass without having the view permission.
+    @Authorize(expression = "@taskAuthorizationService.canCallGetData(@userService.getLoggedUser(), #taskId)")
+    @Operation(summary = "Get all task data",
+            description = "Caller must be able to view the task, or must be an ADMIN",
+            security = {@SecurityRequirement(name = "BasicAuth")})
     @GetMapping(value = {"/{id}/data", "/public/{id}/data"}, produces = MediaTypes.HAL_JSON_VALUE)
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "OK"),
+            @ApiResponse(responseCode = "403", description = "Caller doesn't fulfill the authorisation requirements"),
+    })
     public EntityModel<EventOutcomeWithMessage> getData(@PathVariable("id") String taskId, Locale locale) {
         return super.getData(taskId, locale);
     }
@@ -269,7 +274,7 @@ public class TaskController extends AbstractTaskController {
         return super.saveFiles(taskId, multipartFiles, requestBody);
     }
 
-    @PreAuthorize("@taskAuthorizationService.canCallGetData(@userService.getLoggedUser(), #taskId)")
+    @Authorize(expression = "@taskAuthorizationService.canCallGetData(@userService.getLoggedUser(), #taskId)")
     @Operation(summary = "Download one file from tasks file list field value",
             description = "Caller must be able to view the task, or must be an ADMIN",
             security = {@SecurityRequirement(name = "BasicAuth")})
