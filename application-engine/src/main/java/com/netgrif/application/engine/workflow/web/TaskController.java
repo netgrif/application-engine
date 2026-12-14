@@ -121,8 +121,9 @@ public class TaskController extends AbstractTaskController {
             @ApiResponse(responseCode = "200", description = "OK"),
             @ApiResponse(responseCode = "403", description = "Caller doesn't fulfill the authorisation requirements"),
     })
-    public EntityModel<EventOutcomeWithMessage> delegate(@PathVariable("id") String taskId, @RequestBody String delegatedId, Locale locale) {
-        return super.delegate(taskId, delegatedId, locale);
+    public EntityModel<EventOutcomeWithMessage> delegate(@PathVariable("id") String taskId, @RequestBody String delegatedId,
+                                                         @RequestParam(value = "realmId", required = false) String realmId, Locale locale) {
+        return super.delegate(taskId, delegatedId, realmId, locale);
     }
 
     @Authorize(expression = "@taskAuthorizationService.canCallFinish(@userService.getLoggedUser(), #taskId)")

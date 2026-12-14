@@ -34,11 +34,17 @@ public class DelegateTaskParams {
     /// The user's string id, who is going to be a new assignee.
     private String newAssigneeId;
 
+    /// The realm id of the user, who is going to be a new assignee. If null, the default realm is used.
+    private String newAssigneeRealmId;
+
     /// The user, who is performing the delegation
     private AbstractUser delegator;
 
     /// The user's string id, who is performing the delegation
     private String delegatorId;
+
+    /// The realm id of the user, who is performing the delegation. If null, the default realm is used.
+    private String delegatorRealmId;
 
     @Builder.Default
     private Map<String, String> params = new HashMap<>();
@@ -53,20 +59,22 @@ public class DelegateTaskParams {
             return this;
         }
 
-        /// Sets the {@link #newAssignee} and {@link #newAssigneeId}
+        /// Sets the {@link #newAssignee}, {@link #newAssigneeId} and {@link #newAssigneeRealmId}
         public DelegateTaskParamsBuilder newAssignee(AbstractUser newAssignee) {
             this.newAssignee = newAssignee;
             if (newAssignee != null) {
                 this.newAssigneeId = newAssignee.getStringId();
+                this.newAssigneeRealmId = newAssignee.getRealmId();
             }
             return this;
         }
 
-        /// Sets the {@link #delegator} and {@link #delegatorId}
+        /// Sets the {@link #delegator}, {@link #delegatorId} and {@link #delegatorRealmId}
         public DelegateTaskParamsBuilder delegator(AbstractUser delegator) {
             this.delegator = delegator;
             if (delegator != null) {
                 this.delegatorId = delegator.getStringId();
+                this.delegatorRealmId = delegator.getRealmId();
             }
             return this;
         }

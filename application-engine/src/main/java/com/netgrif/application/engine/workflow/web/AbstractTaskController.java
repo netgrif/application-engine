@@ -116,12 +116,17 @@ public abstract class AbstractTaskController {
     }
 
     public EntityModel<EventOutcomeWithMessage> delegate(String taskId, String delegatedId, Locale locale) {
+        return delegate(taskId, delegatedId, null, locale);
+    }
+
+    public EntityModel<EventOutcomeWithMessage> delegate(String taskId, String delegatedId, String realmId, Locale locale) {
         try {
             LoggedUser loggedUser = ActorTransformer.toLoggedUser(userService.getLoggedUser());
             return EventOutcomeWithMessageResource.successMessage("LocalisedTask " + taskId + " assigned to [" + delegatedId + "]",
                     LocalisedEventOutcomeFactory.from(taskService.delegateTask(DelegateTaskParams.with()
                             .delegator(loggedUser)
                             .newAssigneeId(delegatedId)
+                            .newAssigneeRealmId(realmId)
                             .taskId(taskId)
                             .build()), locale));
         } catch (Exception e) {

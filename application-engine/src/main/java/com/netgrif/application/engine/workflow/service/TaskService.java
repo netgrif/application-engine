@@ -386,22 +386,25 @@ public class TaskService implements ITaskService {
         if (taskParams.getDelegator() == null) {
             AbstractUser delegator = null;
             if (taskParams.getDelegatorId() != null) {
-                delegator = userService.findById(taskParams.getDelegatorId(), null);
+                delegator = userService.findById(taskParams.getDelegatorId(), taskParams.getDelegatorRealmId());
             }
             if (delegator == null) {
                 delegator = userService.getLoggedOrSystem();
             }
             taskParams.setDelegator(delegator);
+            taskParams.setDelegatorId(delegator.getStringId());
+            taskParams.setDelegatorRealmId(delegator.getRealmId());
         }
         if (taskParams.getNewAssignee() == null) {
             if (taskParams.getNewAssigneeId() == null) {
                 throw new IllegalArgumentException("New assignee is not specified.");
             }
-            AbstractUser newAssignee = userService.findById(taskParams.getNewAssigneeId(), null);
+            AbstractUser newAssignee = userService.findById(taskParams.getNewAssigneeId(), taskParams.getNewAssigneeRealmId());
             if (newAssignee == null) {
                 throw new IllegalArgumentException("Such user [%s] does not exist.".formatted(taskParams.getNewAssigneeId()));
             }
             taskParams.setNewAssignee(newAssignee);
+            taskParams.setNewAssigneeRealmId(newAssignee.getRealmId());
         }
     }
 
