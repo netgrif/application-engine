@@ -79,6 +79,7 @@ public class ReindexingTask {
     public void reindex() {
         log.info("Reindexing stale cases: started reindexing after {}", lastRun);
 
+        lastRun = LocalDateTime.now();
         elasticIndexService.bulkIndex(false, lastRun, null, null);
 
         log.info("Reindexing stale cases: end");
