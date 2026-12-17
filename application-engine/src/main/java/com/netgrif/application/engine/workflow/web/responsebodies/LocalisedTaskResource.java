@@ -28,7 +28,7 @@ public class LocalisedTaskResource extends EntityModel<Task> {
         add(WebMvcLinkBuilder.linkTo(WebMvcLinkBuilder.methodOn(TaskController.class)
                 .assign(task.getStringId(), null)).withRel("assign"));
         add(WebMvcLinkBuilder.linkTo(WebMvcLinkBuilder.methodOn(TaskController.class)
-                .delegate(task.getStringId(), null, null)).withRel("delegate"));
+                .delegate(task.getStringId(), null, null, null)).withRel("delegate"));
         add(WebMvcLinkBuilder.linkTo(WebMvcLinkBuilder.methodOn(TaskController.class)
                 .finish(task.getStringId(), null)).withRel("finish"));
         add(WebMvcLinkBuilder.linkTo(WebMvcLinkBuilder.methodOn(TaskController.class)

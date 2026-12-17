@@ -1,0 +1,223 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<document xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:noNamespaceSchemaLocation="https://petriflow.org/petriflow.schema.xsd">
+    <id>get_data_authorization</id>
+    <initials>GDA</initials>
+    <title>Get task data authorization test</title>
+
+    <role>
+        <id>view_pos_role</id>
+        <name>view pos role</name>
+    </role>
+    <role>
+        <id>view_neg_role</id>
+        <name>view neg role</name>
+    </role>
+    <role>
+        <id>assign_only_role</id>
+        <name>assign only role</name>
+    </role>
+    <role>
+        <id>assign_view_neg_role</id>
+        <name>assign view neg role</name>
+    </role>
+
+    <data type="actorList">
+        <id>grant_ul</id>
+        <title/>
+    </data>
+    <data type="actorList">
+        <id>deny_ul</id>
+        <title/>
+    </data>
+    <data type="text">
+        <id>text</id>
+        <title>Text</title>
+        <init>secret-data-text</init>
+    </data>
+
+    <!-- Holds the actor lists, it has no permissions and is only used to fill the lists in the test setup. -->
+    <transition>
+        <id>setup</id>
+        <x>1</x>
+        <y>1</y>
+        <label>Setup</label>
+        <dataRef>
+            <id>grant_ul</id>
+            <logic>
+                <behavior>editable</behavior>
+            </logic>
+        </dataRef>
+        <dataRef>
+            <id>deny_ul</id>
+            <logic>
+                <behavior>editable</behavior>
+            </logic>
+        </dataRef>
+    </transition>
+
+    <!-- Permissions only through roles. -->
+    <transition>
+        <id>view_roles</id>
+        <x>2</x>
+        <y>1</y>
+        <label>ViewRoles</label>
+        <roleRef>
+            <id>view_pos_role</id>
+            <logic>
+                <view>true</view>
+            </logic>
+        </roleRef>
+        <roleRef>
+            <id>view_neg_role</id>
+            <logic>
+                <view>false</view>
+            </logic>
+        </roleRef>
+        <roleRef>
+            <id>assign_only_role</id>
+            <logic>
+                <assign>true</assign>
+            </logic>
+        </roleRef>
+        <dataRef>
+            <id>text</id>
+            <logic>
+                <behavior>editable</behavior>
+            </logic>
+        </dataRef>
+    </transition>
+
+    <!-- A user listed in grant_ul can view, even though view_neg_role denies it. -->
+    <transition>
+        <id>ref_grant</id>
+        <x>3</x>
+        <y>1</y>
+        <label>RefGrant</label>
+        <roleRef>
+            <id>view_neg_role</id>
+            <logic>
+                <view>false</view>
+            </logic>
+        </roleRef>
+        <actorRef>
+            <id>grant_ul</id>
+            <logic>
+                <view>true</view>
+            </logic>
+        </actorRef>
+        <dataRef>
+            <id>text</id>
+            <logic>
+                <behavior>editable</behavior>
+            </logic>
+        </dataRef>
+    </transition>
+
+    <!-- A user listed in deny_ul cannot view, even though view_pos_role grants it. -->
+    <transition>
+        <id>ref_deny</id>
+        <x>4</x>
+        <y>1</y>
+        <label>RefDeny</label>
+        <roleRef>
+            <id>view_pos_role</id>
+            <logic>
+                <view>true</view>
+            </logic>
+        </roleRef>
+        <actorRef>
+            <id>deny_ul</id>
+            <logic>
+                <view>false</view>
+            </logic>
+        </actorRef>
+        <dataRef>
+            <id>text</id>
+            <logic>
+                <behavior>editable</behavior>
+            </logic>
+        </dataRef>
+    </transition>
+
+    <!-- No permissions at all. -->
+    <transition>
+        <id>no_permissions</id>
+        <x>5</x>
+        <y>1</y>
+        <label>NoPermissions</label>
+        <dataRef>
+            <id>text</id>
+            <logic>
+                <behavior>editable</behavior>
+            </logic>
+        </dataRef>
+    </transition>
+
+    <!-- The role may assign the task, but its view is explicitly denied. The assignee must still be able to view it. -->
+    <transition>
+        <id>assign_view_denied</id>
+        <x>8</x>
+        <y>1</y>
+        <label>AssignViewDenied</label>
+        <roleRef>
+            <id>assign_view_neg_role</id>
+            <logic>
+                <assign>true</assign>
+                <view>false</view>
+            </logic>
+        </roleRef>
+        <dataRef>
+            <id>text</id>
+            <logic>
+                <behavior>editable</behavior>
+            </logic>
+        </dataRef>
+    </transition>
+
+    <!-- Anonymous role may view. -->
+    <transition>
+        <id>anonymous_view</id>
+        <x>6</x>
+        <y>1</y>
+        <label>AnonymousView</label>
+        <roleRef>
+            <id>anonymous</id>
+            <logic>
+                <view>true</view>
+            </logic>
+        </roleRef>
+        <dataRef>
+            <id>text</id>
+            <logic>
+                <behavior>editable</behavior>
+            </logic>
+        </dataRef>
+    </transition>
+
+    <!-- Anonymous role is explicitly denied. -->
+    <transition>
+        <id>anonymous_deny</id>
+        <x>7</x>
+        <y>1</y>
+        <label>AnonymousDeny</label>
+        <roleRef>
+            <id>anonymous</id>
+            <logic>
+                <view>false</view>
+            </logic>
+        </roleRef>
+        <roleRef>
+            <id>view_pos_role</id>
+            <logic>
+                <view>true</view>
+            </logic>
+        </roleRef>
+        <dataRef>
+            <id>text</id>
+            <logic>
+                <behavior>editable</behavior>
+            </logic>
+        </dataRef>
+    </transition>
+</document>

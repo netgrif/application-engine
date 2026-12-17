@@ -51,7 +51,8 @@ public class WorkflowAuthorizationService extends AbstractAuthorizationService i
 
         PetriNet net = petriNetService.getPetriNet(netId);
         // TODO: impersonation
-        return userHasAtLeastOneRolePermission(user, net, ProcessRolePermission.CREATE);
+        Boolean rolePerm = userHasAtLeastOneRolePermission(user, net, ProcessRolePermission.CREATE);
+        return rolePerm != null && rolePerm;
     }
 
 

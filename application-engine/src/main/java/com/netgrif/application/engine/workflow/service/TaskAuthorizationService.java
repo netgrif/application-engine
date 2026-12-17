@@ -77,8 +77,10 @@ public class TaskAuthorizationService extends AbstractAuthorizationService imple
         if (!isAssigned(task)) {
             return false;
         } else {
+            // the assignee reference is persisted with the task, unlike the transient task user, which is not loaded
+            // when the assigned user no longer exists
             return task.getUserId().equals(user.getStringId())
-                    || (task.getUser().isAnonymous() && user.isAnonymous());
+                    || (task.getAssignee().isAnonymous() && user.isAnonymous());
         }
     }
 
@@ -197,6 +199,12 @@ public class TaskAuthorizationService extends AbstractAuthorizationService imple
         }
 
         Task task = taskService.findById(taskId);
+        // the assignee can always view the task, even when the view permission is explicitly denied to them
+        // TODO: impersonation
+        if (isAssignee(user, task)) {
+            return true;
+        }
+
         // TODO: impersonation
         Boolean userPerm = userHasUserListPermission(user, task, RolePermission.VIEW);
         if (userPerm != null) {
@@ -205,12 +213,7 @@ public class TaskAuthorizationService extends AbstractAuthorizationService imple
 
         // TODO: impersonation
         Boolean rolePerm = userHasAtLeastOneRolePermission(user, task, RolePermission.VIEW);
-        if (rolePerm != null) {
-            return rolePerm;
-        }
-
-        // TODO: impersonation
-        return isAssignee(user, task);
+        return rolePerm != null && rolePerm;
     }
 
     @Override
