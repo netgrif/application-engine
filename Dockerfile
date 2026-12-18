@@ -17,6 +17,10 @@ ARG NETGRIF_GID=10001
 
 WORKDIR /opt/netgrif/engine
 
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
+
 RUN groupadd --gid "${NETGRIF_GID}" netgrif \
     && useradd --uid "${NETGRIF_UID}" \
         --gid netgrif \
