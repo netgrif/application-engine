@@ -7,6 +7,7 @@
     * [Event queue](events/event_queue.md)
 * [Search]()
     * [Elastic](search/elastic_mapping.md)
+    * [Elastic indexing](search/elastic_indexing.md)
     * [Filter](search/filter.md)
     * [Import / Export](search/filter_import_export.md)
 * [Permissions]()

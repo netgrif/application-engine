@@ -4,7 +4,7 @@ import com.netgrif.application.engine.ApplicationEngine
 import com.netgrif.application.engine.TestHelper
 import com.netgrif.application.engine.adapter.spring.workflow.domain.QCase
 import com.netgrif.application.engine.elastic.domain.ElasticTaskRepository
-import com.netgrif.application.engine.elastic.service.ReindexingTask
+import com.netgrif.application.engine.elastic.service.interfaces.IElasticIndexService
 import com.netgrif.application.engine.elastic.service.interfaces.IElasticTaskService
 import com.netgrif.application.engine.objects.elastic.domain.ElasticTask
 import com.netgrif.application.engine.objects.petrinet.domain.I18nString
@@ -14,6 +14,7 @@ import com.netgrif.application.engine.petrinet.service.interfaces.IPetriNetServi
 import com.netgrif.application.engine.startup.ImportHelper
 import com.netgrif.application.engine.startup.runner.SuperCreatorRunner
 import com.netgrif.application.engine.workflow.domain.repositories.TaskRepository
+import com.netgrif.application.engine.workflow.service.interfaces.IWorkflowService
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -22,6 +23,7 @@ import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.core.io.Resource
+import org.springframework.data.domain.PageRequest
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.junit.jupiter.SpringExtension
 
@@ -52,7 +54,10 @@ class ElasticTaskTest {
     private ImportHelper helper
 
     @Autowired
-    private ReindexingTask reindexingTask
+    private IElasticIndexService elasticIndexService
+
+    @Autowired
+    private IWorkflowService workflowService
 
     @Autowired
     private IPetriNetService petriNetService
@@ -85,7 +90,7 @@ class ElasticTaskTest {
             helper.createCase("Case $it", net)
         }
 
-        reindexingTask.forceReindexPage(QCase.case$.lastModified.before(LocalDateTime.now()), 0, 1)
+        elasticIndexService.bulkIndexCases(workflowService.search(QCase.case$.lastModified.before(LocalDateTime.now()), PageRequest.of(0, 1000)).content)
     }
 
     @Test

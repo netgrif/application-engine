@@ -5,7 +5,7 @@ import com.netgrif.application.engine.elastic.service.interfaces.IElasticIndexSe
 import com.netgrif.application.engine.elastic.web.requestbodies.IndexParams;
 import com.netgrif.application.engine.objects.annotations.Authorize;
 import com.netgrif.application.engine.objects.auth.domain.LoggedUser;
-import com.netgrif.application.engine.elastic.service.ReindexingTask;
+import com.netgrif.application.engine.objects.workflow.domain.Case;
 import com.netgrif.application.engine.workflow.service.CaseSearchService;
 import com.netgrif.application.engine.workflow.service.interfaces.IWorkflowService;
 import com.netgrif.application.engine.workflow.web.responsebodies.MessageResource;
@@ -20,9 +20,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.hateoas.MediaTypes;
 import org.springframework.http.MediaType;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -49,8 +50,6 @@ public class ElasticController {
 
     private CaseSearchService searchService;
 
-    private ReindexingTask reindexingTask;
-
     private DataConfigurationProperties.ElasticsearchProperties elasticsearchProperties;
 
     private IElasticIndexService indexService;
@@ -63,11 +62,6 @@ public class ElasticController {
     @Autowired
     public void setSearchService(CaseSearchService searchService) {
         this.searchService = searchService;
-    }
-
-    @Autowired
-    public void setReindexingTask(ReindexingTask reindexingTask) {
-        this.reindexingTask = reindexingTask;
     }
 
     @Autowired
@@ -108,7 +102,8 @@ public class ElasticController {
                 for (int page = 0; page < numOfPages; page++) {
                     log.info("Indexing page {}", page + 1);
                     Predicate predicate = searchService.buildQuery(searchBody, user, locale);
-                    reindexingTask.forceReindexPage(predicate, page, numOfPages);
+                    Page<Case> cases = workflowService.search(predicate, PageRequest.of(page, pageSize));
+                    indexService.bulkIndexCases(cases.getContent());
                 }
             }
 

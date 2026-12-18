@@ -46,11 +46,6 @@ public class ElasticsearchConfiguration extends org.springframework.data.elastic
     }
 
     @Bean
-    public String springElasticsearchReindex() {
-        return elasticsearchProperties.getReindex();
-    }
-
-    @Bean
     public String elasticPetriNetIndex() {
         return elasticsearchProperties.getIndex().get(DataConfigurationProperties.ElasticsearchProperties.PETRI_NET_INDEX);
     }

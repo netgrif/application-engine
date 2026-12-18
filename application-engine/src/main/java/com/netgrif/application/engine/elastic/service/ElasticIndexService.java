@@ -41,6 +41,24 @@ import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Stream;
 
+/**
+ * Default implementation of {@link IElasticIndexService}.
+ * <p>
+ * It administers the Elasticsearch indices and rebuilds the Elasticsearch documents of cases and tasks from the data
+ * stored in MongoDB. Everything runs synchronously on the calling thread and the service keeps no state, so it is safe
+ * to call from any number of threads.
+ * <p>
+ * <b>How it differs from {@link ElasticQueueManager}:</b> this service is used when the index itself is the subject
+ * (create it, rebuild it) and works on a large, explicitly selected set of documents that it reads from MongoDB
+ * itself. {@link ElasticQueueManager} is used on the write path of the running application: it collects single
+ * operations produced by {@code ElasticCaseService}, flushes them in batches in the background and does not read from
+ * MongoDB at all. Both talk to Elasticsearch through the bulk API, but they never share a queue or a thread.
+ * <p>
+ * Case and task documents are written as {@code update} operations with {@code docAsUpsert}, so a document that is
+ * missing in the index is created and an existing one is overwritten with the current state from MongoDB. That is what
+ * makes a reindex a repair mechanism for operations that were lost by the queue (for example when a bulk request
+ * failed after the operation had left the queue).
+ */
 @Slf4j
 @Service
 public class ElasticIndexService implements IElasticIndexService {
@@ -55,6 +73,16 @@ public class ElasticIndexService implements IElasticIndexService {
     private final IPetriNetService petriNetService;
     private final DataConfigurationProperties.ElasticsearchProperties elasticsearchProperties;
 
+    /**
+     * @param context                 used to resolve index names that are defined as bean references
+     * @param elasticsearchTemplate   used for index administration, single document access and searching
+     * @param elasticsearchClient     used to send the bulk requests of the mass reindex
+     * @param mongoTemplate           used to read cases and tasks that are being reindexed
+     * @param caseMappingService      converts a case to its Elasticsearch document
+     * @param taskMappingService      converts a task to its Elasticsearch document
+     * @param petriNetService         used to load the process of a case that does not have it loaded
+     * @param elasticsearchProperties index, mapping, analyzer and batch size configuration
+     */
     public ElasticIndexService(ApplicationContext context,
                                ElasticsearchTemplate elasticsearchTemplate,
                                ElasticsearchClient elasticsearchClient,
@@ -165,6 +193,11 @@ public class ElasticIndexService implements IElasticIndexService {
         return analysisSettings;
     }
 
+    /**
+     * Reads the analysis settings from the configured {@code analyzer-path-file} resource (JSON).
+     *
+     * @return the parsed settings, or {@code null} if the file cannot be read or parsed
+     */
     protected Map<String, Object> parseAnalysisSettings() {
         tools.jackson.databind.ObjectMapper objectMapper = new tools.jackson.databind.ObjectMapper();
         Resource resource = elasticsearchProperties.getAnalyzerPathFile();
@@ -343,6 +376,27 @@ public class ElasticIndexService implements IElasticIndexService {
         log.info("Reindexing stale cases: end");
     }
 
+    @Override
+    public void bulkIndexCases(Collection<Case> cases) {
+        if (cases == null || cases.isEmpty()) {
+            return;
+        }
+        int caseBatchSize = elasticsearchProperties.getBatch().getCaseBatchSize();
+        int taskBatchSize = elasticsearchProperties.getBatch().getTaskBatchSize();
+
+        List<BulkOperation> caseOperations = new ArrayList<>();
+        List<String> caseIds = new ArrayList<>();
+        for (Case aCase : cases) {
+            prepareCaseOperation(aCase, caseOperations, caseIds);
+            if (caseIds.size() == caseBatchSize) {
+                executeCaseBatch(caseOperations, caseIds, taskBatchSize);
+            }
+        }
+        if (!caseIds.isEmpty()) {
+            executeCaseBatch(caseOperations, caseIds, taskBatchSize);
+        }
+    }
+
     /**
      * Reindexes queried cases and tasks into Elasticsearch in batches.
      *
@@ -362,24 +416,45 @@ public class ElasticIndexService implements IElasticIndexService {
         try (Stream<Case> cursorStream = mongoTemplate.stream(query, Case.class)) {
             Iterator<Case> cursor = cursorStream.iterator();
             while (cursor.hasNext()) {
-                Case aCase = cursor.next();
-                prepareCase(aCase);
-                ElasticCase doc = caseMappingService.transform(aCase);
-                prepareCaseBulkOperation(doc, caseOperations);
-                caseIds.add(aCase.getStringId());
+                prepareCaseOperation(cursor.next(), caseOperations, caseIds);
 
                 if (++currentBatchSize == caseBatchSize || !cursor.hasNext()) {
                     log.info("Reindexing case page {} / {}", page, numOfPages);
-                    executeAndValidate(caseOperations);
-                    bulkIndexTasks(caseIds, taskBatchSize);
-                    caseOperations.clear();
-                    caseIds.clear();
+                    executeCaseBatch(caseOperations, caseIds, taskBatchSize);
                     currentBatchSize = 0;
                     page++;
                 }
             }
         }
 
+    }
+
+    /**
+     * Converts the case to its Elasticsearch document and adds the bulk operation and the id of the case to the
+     * current batch.
+     *
+     * @param aCase      the case to convert
+     * @param operations bulk operations of the current batch
+     * @param caseIds    ids of the cases of the current batch
+     */
+    private void prepareCaseOperation(Case aCase, List<BulkOperation> operations, List<String> caseIds) {
+        prepareCase(aCase);
+        prepareCaseBulkOperation(caseMappingService.transform(aCase), operations);
+        caseIds.add(aCase.getStringId());
+    }
+
+    /**
+     * Sends the prepared case operations to Elasticsearch, indexes the tasks of these cases and empties the batch.
+     *
+     * @param operations    bulk operations of the current batch, cleared afterwards
+     * @param caseIds       ids of the cases of the current batch, cleared afterwards
+     * @param taskBatchSize size of the batch for tasks
+     */
+    private void executeCaseBatch(List<BulkOperation> operations, List<String> caseIds, int taskBatchSize) {
+        executeAndValidate(operations);
+        bulkIndexTasks(caseIds, taskBatchSize);
+        operations.clear();
+        caseIds.clear();
     }
 
     /**
@@ -537,6 +612,12 @@ public class ElasticIndexService implements IElasticIndexService {
         }
     }
 
+    /**
+     * Reads the value of the first field annotated with {@link Id} declared directly in the class of the source.
+     *
+     * @param source the document
+     * @return the id as a string, or {@code null} if the source is {@code null}, has no such field or the id is not set
+     */
     private String getIdFromSource(Object source) {
         if (source == null) {
             return null;
@@ -561,6 +642,12 @@ public class ElasticIndexService implements IElasticIndexService {
         }
     }
 
+    /**
+     * Resolves a bean by name and returns its string value. Index names are published as {@code String} beans.
+     *
+     * @param source name of the bean
+     * @return the value of the bean, or {@code null} if it cannot be resolved
+     */
     private String getBeanName(String source) {
         try {
             return context.getBean(source).toString();
@@ -570,6 +657,13 @@ public class ElasticIndexService implements IElasticIndexService {
         return null;
     }
 
+    /**
+     * Reads the index name from the {@link org.springframework.data.elasticsearch.annotations.Document} annotation of
+     * the class. A bean reference ({@code #{@beanName}}) is resolved to the value of the bean.
+     *
+     * @param source the annotated class
+     * @return the index name, or {@code null} if the class is not annotated or the bean cannot be resolved
+     */
     private String getIndexFromClass(Class<?> source) {
         try {
             String indexName = source.getAnnotation(org.springframework.data.elasticsearch.annotations.Document.class).indexName();
@@ -584,6 +678,10 @@ public class ElasticIndexService implements IElasticIndexService {
         return null;
     }
 
+    /**
+     * @param source the annotated class
+     * @return number of shards from the {@link Setting} annotation of the class; at least 1
+     */
     private long getShardsFromClass(Class<?> source) {
         long shards = 1;
         if (source.getAnnotation(Setting.class) != null) {
@@ -592,6 +690,10 @@ public class ElasticIndexService implements IElasticIndexService {
         return shards > 1 ? shards : 1;
     }
 
+    /**
+     * @param source the annotated class
+     * @return number of replicas from the {@link Setting} annotation of the class; at least 1
+     */
     private long getReplicasFromClass(Class<?> source) {
         long replicas = 1;
         if (source.getAnnotation(Setting.class) != null) {
@@ -600,6 +702,14 @@ public class ElasticIndexService implements IElasticIndexService {
         return replicas > 1 ? replicas : 1;
     }
 
+    /**
+     * Resolves the name of the index of the given class and fills in the placeholders if the name contains them.
+     *
+     * @param clazz        the annotated class
+     * @param placeholders values for placeholders in the index name
+     * @return the index name
+     * @throws IllegalArgumentException if the index name cannot be resolved, or it contains placeholders and none were given
+     */
     private String getIndexName(Class<?> clazz, String... placeholders) {
         String indexName = getIndexFromClass(clazz);
         Assert.notNull(indexName, "indexName must not be null");

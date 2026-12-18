@@ -4,7 +4,7 @@ import com.netgrif.application.engine.TestHelper
 import com.netgrif.application.engine.adapter.spring.auth.domain.AuthorityImpl
 import com.netgrif.application.engine.adapter.spring.workflow.domain.QCase
 import com.netgrif.application.engine.auth.service.UserService
-import com.netgrif.application.engine.elastic.service.ReindexingTask
+import com.netgrif.application.engine.elastic.service.interfaces.IElasticIndexService
 import com.netgrif.application.engine.objects.auth.domain.ActorTransformer
 import com.netgrif.application.engine.objects.auth.domain.Authority
 import com.netgrif.application.engine.objects.auth.domain.User
@@ -30,6 +30,7 @@ import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.core.io.ClassPathResource
+import org.springframework.data.domain.PageRequest
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
 import org.springframework.security.core.Authentication
 import org.springframework.security.core.context.SecurityContextHolder
@@ -104,7 +105,7 @@ class FilterImportExportTest {
     private PetriNetService petriNetService
 
     @Autowired
-    private ReindexingTask reindexingTask
+    private IElasticIndexService elasticIndexService
 
     private Authentication userAuth
     private User dummyUser
@@ -213,12 +214,10 @@ class FilterImportExportTest {
     }
 
     void reindexCases() {
-        reindexingTask.forceReindexPage(
-                QCase.case$.processIdentifier.eq(FilterRunner.FILTER_PETRI_NET_IDENTIFIER)
-                        .and(QCase.case$.lastModified.before(LocalDateTime.now())),
-                0,
-                1
-        )
+        elasticIndexService.bulkIndexCases(workflowService.search(
+                QCase.case$.processIdentifier.eq(FilterRunner.FILTER_PETRI_NET_IDENTIFIER) & QCase.case$.lastModified.before(LocalDateTime.now()),
+                PageRequest.of(0, 1000)
+        ).content)
     }
 
     void waitForFilterCases(int expectedCount) {

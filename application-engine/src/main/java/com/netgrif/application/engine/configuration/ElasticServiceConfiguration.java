@@ -62,25 +62,4 @@ public class ElasticServiceConfiguration {
         return new ElasticTaskService(elasticsearchTemplate);
     }
 
-    @Bean
-    public IElasticCaseService reindexingTaskElasticCaseService() {
-        return new ElasticCaseService(
-                caseRepository,
-                elasticsearchTemplate,
-                elasticsearchProperties,
-                petriNetService,
-                workflowService,
-                elasticCasePrioritySearch,
-                applicationEventPublisher,
-                elasticsearchClient,
-                caseMappingService
-        );
-    }
-
-
-    @Bean
-    public IElasticTaskService reindexingTaskElasticTaskService() {
-        return new ElasticTaskService(elasticsearchTemplate);
-    }
-
 }

@@ -1,8 +1,8 @@
 package com.netgrif.application.engine.elastic
 
 import com.netgrif.application.engine.TestHelper
-import com.netgrif.application.engine.elastic.service.ReindexingTask
 import com.netgrif.application.engine.elastic.service.interfaces.IElasticCaseService
+import com.netgrif.application.engine.elastic.service.interfaces.IElasticIndexService
 import com.netgrif.application.engine.elastic.web.requestbodies.CaseSearchRequest
 import com.netgrif.application.engine.objects.petrinet.domain.VersionType
 import com.netgrif.application.engine.objects.workflow.domain.Case
@@ -22,6 +22,8 @@ import org.springframework.data.domain.PageRequest
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.junit.jupiter.SpringExtension
 
+import java.time.LocalDateTime
+
 @ActiveProfiles(["test"])
 @SpringBootTest
 @ExtendWith(SpringExtension.class)
@@ -40,7 +42,7 @@ class ReindexTest {
     protected IElasticCaseService elasticCaseService
 
     @Autowired
-    private ReindexingTask reindexingTask
+    private IElasticIndexService elasticIndexService
 
     @Autowired
     TestHelper testHelper
@@ -58,6 +60,7 @@ class ReindexTest {
                 .author(superCreator.getLoggedSuper())
                 .build())
         assert net.getNet() != null
+        LocalDateTime startedAt = LocalDateTime.now()
         int countTread = Thread.activeCount()
         List<Thread> threads = []
         List<Case> savedCase = []
@@ -73,7 +76,7 @@ class ReindexTest {
             }
         }
         threads.each { it.join() }
-        reindexingTask.reindex()
+        elasticIndexService.bulkIndex(false, startedAt, null, null)
 
         assert Thread.activeCount() - countTread < 550
 
@@ -90,7 +93,7 @@ class ReindexTest {
             }
         }
         threads.each { it.join() }
-        reindexingTask.reindex()
+        elasticIndexService.bulkIndex(false, startedAt, null, null)
 
         assert Thread.activeCount() - countTread < 550
 

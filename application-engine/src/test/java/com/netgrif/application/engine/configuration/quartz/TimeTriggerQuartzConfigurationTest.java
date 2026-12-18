@@ -68,6 +68,18 @@ class TimeTriggerQuartzConfigurationTest {
         assertEquals("10000", properties.getProperty("org.quartz.jobStore.mongoOptionWriteConcernTimeoutMillis"));
     }
 
+    @Test
+    void reindexSchedulerUsesItsOwnNameAndCollections() throws Exception {
+        SchedulerFactoryBean factory = configuration.reindexSchedulerFactoryBean();
+        Properties properties = (Properties) ReflectionTestUtils.getField(factory, "quartzProperties");
+        assertNotNull(properties);
+
+        assertEquals("netgrif_reindex", properties.getProperty("org.quartz.scheduler.instanceName"));
+        assertEquals("netgrif_quartz_reindex", properties.getProperty("org.quartz.jobStore.collectionPrefix"));
+        assertEquals("com.netgrif.quartz.mongodb.MongoDBJobStore", properties.getProperty("org.quartz.jobStore.class"));
+        assertEquals("netgrif_quartz_", quartzProperties().getProperty("org.quartz.jobStore.collectionPrefix"));
+    }
+
     private Properties quartzProperties() throws Exception {
         SchedulerFactoryBean factory = configuration.schedulerFactoryBean();
         Properties properties = (Properties) ReflectionTestUtils.getField(factory, "quartzProperties");
