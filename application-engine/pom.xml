@@ -6,7 +6,7 @@
     <parent>
         <groupId>com.netgrif</groupId>
         <artifactId>application-engine-parent</artifactId>
-        <version>7.1.1</version>
+        <version>7.1.2</version>
     </parent>
 
     <artifactId>application-engine</artifactId>
@@ -151,6 +151,13 @@
                 <groupId>org.json</groupId>
                 <artifactId>json</artifactId>
                 <version>20260719</version>
+            </dependency>
+            <dependency>
+                <groupId>io.opentelemetry</groupId>
+                <artifactId>opentelemetry-bom</artifactId>
+                <version>${otel.sdk.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
             </dependency>
             <dependency>
                 <groupId>org.springframework.boot</groupId>
@@ -509,7 +516,6 @@
         <dependency>
             <groupId>org.quartz-scheduler</groupId>
             <artifactId>quartz</artifactId>
-            <version>2.3.2</version>
         </dependency>
         <dependency>
             <groupId>com.netgrif</groupId>

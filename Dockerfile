@@ -1,8 +1,8 @@
 # syntax=docker/dockerfile:1
 
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:21-jre-noble
 
-ARG VERSION="7.1.1"
+ARG VERSION="7.1.2"
 
 LABEL authors="Netgrif <devops@netgrif.com>" \
       org.opencontainers.image.authors="NETGRIF <devops@netgrif.com>" \
