@@ -61,7 +61,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
 
-        <groovy.version>5.0.5</groovy.version>
+        <groovy.version>5.1.4</groovy.version>
         <lombok.version>1.18.46</lombok.version>
         <jakarta.validation.version>3.1.1</jakarta.validation.version>
         <jakarta.annotation.version>3.0.0</jakarta.annotation.version>
@@ -81,6 +81,7 @@
         <otel.sdk.version>1.67.0</otel.sdk.version>
         <caffeine.version>3.2.4</caffeine.version>
         <springdoc.version>3.0.3</springdoc.version>
+        <mongodb-driver.version>5.17.0</mongodb-driver.version>
 
         <mapstruct.version>1.6.3</mapstruct.version>
         <querydsl.version>5.1.0</querydsl.version>
@@ -156,6 +157,17 @@
                 <version>0.14.0</version>
             </dependency>
             <!-- org.quartz-scheduler ak bude fixnuty!  -->
+
+            <dependency>
+                <groupId>org.mongodb</groupId>
+                <artifactId>mongodb-driver-sync</artifactId>
+                <version>${mongodb-driver.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.mongodb</groupId>
+                <artifactId>mongodb-driver-core</artifactId>
+                <version>${mongodb-driver.version}</version>
+            </dependency>
         </dependencies>
     </dependencyManagement>
 

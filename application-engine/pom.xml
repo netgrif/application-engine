@@ -54,8 +54,8 @@
         <drools-version>9.44.0.Final</drools-version>
         <kie-spring.version>7.74.1.Final</kie-spring.version>
         <jwt.version>0.13.0</jwt.version>
-        <bouncycastle.version>1.85</bouncycastle.version>
-        <jline.version>3.30.15</jline.version>
+        <bouncycastle.version>1.87</bouncycastle.version>
+        <jline.version>3.30.17</jline.version>
         <log4j2.version>2.25.6</log4j2.version>
         <minio.version>8.6.0</minio.version>
         <test.included.groups></test.included.groups>
@@ -151,6 +151,21 @@
                 <groupId>org.json</groupId>
                 <artifactId>json</artifactId>
                 <version>20260719</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.ant</groupId>
+                <artifactId>ant</artifactId>
+                <version>1.10.18</version>
+            </dependency>
+            <dependency>
+                <groupId>commons-codec</groupId>
+                <artifactId>commons-codec</artifactId>
+                <version>1.23.0</version>
+            </dependency>
+            <dependency>
+                <groupId>com.google.guava</groupId>
+                <artifactId>guava</artifactId>
+                <version>33.7.2-jre</version>
             </dependency>
             <dependency>
                 <groupId>io.opentelemetry</groupId>
@@ -340,7 +355,6 @@
             <scope>test</scope>
         </dependency>
         <!-- Groovy -->
-        <!-- https://mvnrepository.com/artifact/org.codehaus.groovy/groovy-all -->
         <dependency>
             <groupId>org.apache.groovy</groupId>
             <artifactId>groovy-all</artifactId>
@@ -520,7 +534,7 @@
         <dependency>
             <groupId>com.netgrif</groupId>
             <artifactId>quartz-mongodb-connector</artifactId>
-            <version>1.0.2</version>
+            <version>1.1.0</version>
         </dependency>
 
         <!-- only IDE -->
